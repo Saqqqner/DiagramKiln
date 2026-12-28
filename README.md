@@ -14,7 +14,7 @@ Requires **Java 17+**.
 
 ## Install
 
-See the [release notes](release-notes.md) for changes in each version and upcoming features.
+See the [changelog](CHANGELOG.md) for changes in each version and upcoming features.
 
 The latest release is **1.1.0** (tag `1.1.0`), using Maven groupId `io.github.saqqqner`.
 The `main` branch contains the release; `dev` develops `1.2.0-SNAPSHOT`.

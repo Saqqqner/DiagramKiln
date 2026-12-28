@@ -5,9 +5,9 @@ name `io.github.saqqqner.diagramkiln`. Java 17+ is required. The release line is
 development is 1.2.0-SNAPSHOT. Tags are numeric versions without a prefix.
 The technical `DrawioExporter` API and `.drawio` format remain unchanged in purpose.
 
-## Maintain release notes
+## Maintain the changelog
 
-Keep [release-notes.md](../release-notes.md) as the single source of version history.
+Keep [CHANGELOG.md](../CHANGELOG.md) as the single source of version history.
 Add user-facing changes to the unreleased section as they land. Group related entries under
 Added, Changed, Fixed or Compatibility and include migration steps for breaking changes.
 
