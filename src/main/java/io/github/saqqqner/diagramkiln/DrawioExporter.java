@@ -112,6 +112,24 @@ public final class DrawioExporter {
   }
 
   /**
+   * Lays out each captured page once and compresses the complete document into one URI-safe #R
+   * fragment. Append the fragment to the editor URL to open all pages. Use {@link #documentToXml}
+   * for file export when the fragment exceeds browser or application URL limits.
+   *
+   * @param document
+   *          non-null document containing captured diagram pages
+   * @return #R followed by URI-escaped Base64 of raw-DEFLATE-compressed URI-encoded XML
+   * @throws IllegalArgumentException
+   *           if the document is null, page preparation fails validation or the engine returns
+   *           invalid geometry
+   * @throws UnsupportedOperationException
+   *           if label placement is enabled but the engine does not support it
+   */
+  public String documentToDrawioFragment(DrawioDocument document) {
+    return new DrawioXmlWriter().writeFragment(documentToXml(document));
+  }
+
+  /**
    * Eagerly creates matching XML and a URI-safe draw.io fragment from one layout invocation and one
    * XML serialization. No file or network I/O is performed. Each call is independent; reading the
    * result performs no further layout or compression. Custom engines retain their existing
@@ -128,6 +146,25 @@ public final class DrawioExporter {
    */
   public DrawioExport export(DiagramData diagram) {
     String xml = toXml(diagram);
+    return new DrawioExport(xml, new DrawioXmlWriter().writeFragment(xml));
+  }
+
+  /**
+   * Eagerly creates editable XML and a URI-safe draw.io fragment for all pages. Each page is laid
+   * out once, and the fragment decodes to the exact XML string returned by the pair. Accessors
+   * return the generated strings directly. Use {@link #documentToXml} for XML-only export.
+   *
+   * @param document
+   *          non-null document containing captured diagram pages
+   * @return two immutable strings describing the same document and page geometry
+   * @throws IllegalArgumentException
+   *           if the document is null, page preparation fails validation or the engine returns
+   *           invalid geometry
+   * @throws UnsupportedOperationException
+   *           if label placement is enabled but the engine does not support it
+   */
+  public DrawioExport exportDocument(DrawioDocument document) {
+    String xml = documentToXml(document);
     return new DrawioExport(xml, new DrawioXmlWriter().writeFragment(xml));
   }
 
