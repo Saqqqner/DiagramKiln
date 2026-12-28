@@ -9,10 +9,13 @@ import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
 import io.github.saqqqner.diagramkiln.internal.sizing.DiagramSizer;
 import io.github.saqqqner.diagramkiln.internal.sizing.PreparedDiagram;
 import io.github.saqqqner.diagramkiln.internal.sizing.PreparedGeometryValidator;
+import io.github.saqqqner.diagramkiln.internal.style.ThemeResolver;
 import io.github.saqqqner.diagramkiln.internal.validation.DiagramValidator;
 import io.github.saqqqner.diagramkiln.internal.xml.DrawioXmlWriter;
 import io.github.saqqqner.diagramkiln.layout.ElkLayout;
 import io.github.saqqqner.diagramkiln.layout.LayoutEngine;
+import io.github.saqqqner.diagramkiln.style.DiagramTheme;
+import io.github.saqqqner.diagramkiln.style.Themes;
 import java.util.List;
 
 /**
@@ -27,13 +30,15 @@ public final class DrawioExporter {
   private final LayoutOptions options;
   private final EdgeLabelSize edgeLabelSize;
   private final AutoSizeOptions sizing;
+  private final DiagramTheme theme;
 
   private DrawioExporter(LayoutEngine layout, LayoutOptions options, EdgeLabelSize edgeLabelSize,
-      AutoSizeOptions sizing) {
+      AutoSizeOptions sizing, DiagramTheme theme) {
     this.layout = layout;
     this.options = options;
     this.edgeLabelSize = edgeLabelSize;
     this.sizing = sizing;
+    this.theme = theme;
   }
 
   /**
@@ -170,9 +175,10 @@ public final class DrawioExporter {
 
   private void appendPage(DrawioXmlWriter.DocumentWriter out, String id, String name,
       DefaultDiagram snapshot, boolean documentPage) {
-    var input = snapshot;
+    DefaultDiagram input;
     PreparedDiagram prepared;
     try {
+      input = ThemeResolver.resolve(snapshot, theme);
       prepared = sizing == null
           ? null
           : DiagramSizer.prepare(input, options, sizing, edgeLabelSize, PreparedGroup::new);
@@ -221,6 +227,7 @@ public final class DrawioExporter {
     private LayoutOptions.Builder options = LayoutOptions.builder();
     private EdgeLabelSize edgeLabelSize;
     private AutoSizeOptions sizing;
+    private DiagramTheme theme = Themes.DEFAULT;
 
     private Builder() {
     }
@@ -234,6 +241,24 @@ public final class DrawioExporter {
      */
     public Builder layout(LayoutEngine layout) {
       this.layout = layout;
+      return this;
+    }
+
+    /**
+     * Sets the base appearance for every page before automatic sizing and layout. Omitted styles
+     * inherit the theme and explicit property selections are applied on top. Pass
+     * {@link Themes#DEFAULT} to restore the default appearance.
+     *
+     * @param theme
+     *          non-null immutable theme
+     * @return this builder
+     * @throws IllegalArgumentException
+     *           if the theme is null
+     */
+    public Builder theme(DiagramTheme theme) {
+      if (theme == null)
+        throw new IllegalArgumentException("theme must not be null");
+      this.theme = theme;
       return this;
     }
 
@@ -392,7 +417,7 @@ public final class DrawioExporter {
       if (fallback == null && sizing != null && sizing.edgeLabels().isPresent()) {
         fallback = new EdgeLabelSize(120, 24);
       }
-      return new DrawioExporter(layout, options.build(), fallback, sizing);
+      return new DrawioExporter(layout, options.build(), fallback, sizing, theme);
     }
   }
 }
