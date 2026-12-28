@@ -21,7 +21,9 @@ public final class TextMeasurers {
 
   /**
    * Returns a measurer using fractional sizes and the logical SansSerif font from Java AWT. It
-   * supports headless use and results can vary with platform fonts.
+   * supports headless use and results can vary with platform fonts. Measurement throws
+   * {@link IllegalArgumentException} if the font size converts to zero or infinity as a
+   * {@code float}.
    *
    * @return the AWT measurer
    * @throws IllegalStateException

@@ -15,6 +15,9 @@ import org.xml.sax.InputSource;
 import io.github.saqqqner.diagramkiln.Diagrams;
 import io.github.saqqqner.diagramkiln.DrawioExporter;
 import io.github.saqqqner.diagramkiln.SizedDiagramNode;
+import io.github.saqqqner.diagramkiln.TextMeasurer;
+import io.github.saqqqner.diagramkiln.TextMetrics;
+import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
 import io.github.saqqqner.diagramkiln.dto.NodeSize;
 import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
 import io.github.saqqqner.diagramkiln.dto.LayoutResult;
@@ -37,6 +40,19 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConsumerTest {
+  @Test
+  void consumesAutomaticSizingAndCustomMetrics() {
+    var data = Diagrams.diagram("Consumer").node("a", "A").node("b", "B").edge("a", "b", "Link")
+        .build();
+    var xml = DrawioExporter.builder().autoSize().build().toXml(data);
+    assertTrue(xml.contains("width=\"80.0\""));
+    assertTrue(xml.contains("as=\"offset\""));
+    TextMeasurer measurer = (line, style) -> new TextMetrics(100 * line.length(), 30);
+    var sizing = AutoSizeOptions.builder().nodes(n -> n.padding(5)).measurer(measurer).build();
+    var measured = DrawioExporter.builder().autoSize(sizing).build().toXml(data);
+    assertTrue(measured.contains("width=\"110.0\""));
+  }
+
   @Test
   void consumesOptInEdgeLabelsAndLegacyEngineFromPackagedJar() throws Exception {
     var data = Diagrams.diagram("Consumer labels")

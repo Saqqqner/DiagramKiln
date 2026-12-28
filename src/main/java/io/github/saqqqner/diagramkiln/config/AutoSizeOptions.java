@@ -63,6 +63,11 @@ public final class AutoSizeOptions {
      * @param configure
      *          callback configuring the policy
      * @return this builder
+     * @throws NullPointerException
+     *           if the callback is null or sets a null mode
+     * @throws IllegalArgumentException
+     *           if a dimension or padding is invalid or the WRAP limits are inconsistent when the
+     *           callback returns
      */
     public Builder nodes(Consumer<TargetSizeOptions.Builder> configure) {
       nodes = configureTarget(configure, new TargetSizeOptions.Builder(80, 40, 320, 12));
@@ -75,6 +80,11 @@ public final class AutoSizeOptions {
      * @param configure
      *          callback configuring the policy
      * @return this builder
+     * @throws NullPointerException
+     *           if the callback is null or sets a null mode
+     * @throws IllegalArgumentException
+     *           if a dimension or padding is invalid or the WRAP limits are inconsistent when the
+     *           callback returns
      */
     public Builder edgeLabels(Consumer<TargetSizeOptions.Builder> configure) {
       edgeLabels = configureTarget(configure, new TargetSizeOptions.Builder(1, 1, 200, 4));
@@ -87,6 +97,11 @@ public final class AutoSizeOptions {
      * @param configure
      *          callback configuring the policy
      * @return this builder
+     * @throws NullPointerException
+     *           if the callback is null or sets a null mode
+     * @throws IllegalArgumentException
+     *           if a dimension or padding is invalid or the WRAP limits are inconsistent when the
+     *           callback returns
      */
     public Builder groupHeaders(Consumer<TargetSizeOptions.Builder> configure) {
       groupHeaders = configureTarget(configure, new TargetSizeOptions.Builder(1, 1, 360, 8));

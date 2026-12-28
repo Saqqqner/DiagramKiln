@@ -188,8 +188,8 @@ String xml = exporter.toXml(diagram);
 ```
 
 Layout defaults are left-to-right flow, 160 × 60 pixel nodes, 40 pixel node spacing,
-80 pixel layer spacing and 20 pixel group padding. Increase node size for long labels;
-text does not resize nodes automatically.
+80 pixel layer spacing and 20 pixel group padding. By default, node sizes are fixed.
+Increase the node size for long labels.
 
 Enable `feedbackEdges(true)` to route backward transitions around nodes while preserving
 flow-side connections. With RIGHT flow, ordinary edges enter on the left and leave on the
@@ -216,7 +216,7 @@ var diagram = Diagrams.diagram("Services")
     .build();
 ```
 
-Ordinary nodes use the global layout size. Your own DTOs can implement
+Ordinary nodes use the global layout size by default. Your own DTOs can implement
 `SizedDiagramNode` and return an immutable `NodeSize`; see
 [individual sizes](docs/USER-GUIDE.md#individual-node-sizes).
 
@@ -255,9 +255,15 @@ The completed result is immutable. Calling its accessors does not run layout aga
 
 Opt in with `DrawioExporter.builder().edgeLabels(new EdgeLabelSize(160, 30)).build()` to reserve
 space for nonempty edge labels during layout. Individual edges can override the fallback size.
-Existing exports remain unchanged by default. Sizes are explicit pixel estimates; automatic
-text measurement and word wrapping are not provided. See the
+This setting uses your pixel estimates. See the
 [edge-label guide](docs/USER-GUIDE.md#edge-label-aware-layout-120) for custom engines and examples.
+
+## Automatic sizing (development 1.2.0)
+
+Use `DrawioExporter.builder().autoSize().build()` to fit leaf nodes, edge labels and group
+headers to their text before layout. Explicit node and edge sizes take precedence. See the
+[sizing guide](docs/USER-GUIDE.md#automatic-sizing-120) and
+[runnable example](examples/AutoSizeDiagram.java) on `dev`.
 
 ## Examples and documentation
 
@@ -272,8 +278,7 @@ text measurement and word wrapping are not provided. See the
 - [User guide](docs/USER-GUIDE.md): API details, custom layouts and validation rules.
 - [Validation report](docs/VALIDATION.md): checks and browser previews.
 
-Each export creates one page. Labels are plain text. Node sizes are fixed; automatic
-text measurement and global collision elimination are not provided.
+Each export creates one page. Labels are plain text. Layout can still leave overlaps.
 
 ## Development
 

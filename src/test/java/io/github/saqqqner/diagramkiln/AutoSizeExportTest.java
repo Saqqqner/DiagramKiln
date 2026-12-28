@@ -15,14 +15,25 @@ import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
 import io.github.saqqqner.diagramkiln.dto.LabeledLayoutResult;
 import io.github.saqqqner.diagramkiln.dto.LayoutResult;
 import io.github.saqqqner.diagramkiln.dto.Point;
+import io.github.saqqqner.diagramkiln.dto.PositionedEdgeLabel;
 import io.github.saqqqner.diagramkiln.dto.PositionedNode;
 import io.github.saqqqner.diagramkiln.dto.RoutedEdge;
 import io.github.saqqqner.diagramkiln.layout.ElkLayout;
 import io.github.saqqqner.diagramkiln.layout.LayoutEngine;
 import io.github.saqqqner.diagramkiln.style.NodeStyle;
+import java.io.ByteArrayInputStream;
+import java.io.StringReader;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
+import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
+import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Element;
+import org.xml.sax.InputSource;
 
 class AutoSizeExportTest {
   private final DiagramData data = Diagrams.diagram("Page").node("a", "A").node("b", "B")
@@ -65,6 +76,57 @@ class AutoSizeExportTest {
           </diagram>
       </mxfile>
       """.replace("\n", System.lineSeparator());
+
+  @Test
+  void roundTrip() throws Exception {
+    var nested = Diagrams.diagram("Статус 🚀")
+        .group("outer", "Заказы",
+            g -> g.group("inside", "Проверка & <оплата>", inner -> inner.node("in", "Вход 🚀"))
+                .group("next", "Доставка", next -> next.node("out", "Выход")))
+        .edge("in", "out", "Готово & 100% + 🚀").build();
+    var export = b.autoSize().build().export(nested);
+    assertEquals(export.xml(), decode(export.drawioFragment()));
+    assertEquals(1, engine.layoutCalls());
+    assertTrue(export.xml().contains("html=0"));
+  }
+
+  @Test
+  void wrappedHeaderAndLabelUseParentRelativeGeometry() throws Exception {
+    var grouped = Diagrams.diagram("Page").group("g", "AB",
+        g -> g.node("a", "A", 100, 40).node("b", "B", 100, 40).edge("a", "b", "C")).build();
+    var sizing = AutoSizeOptions.builder().groupHeaders(g -> g.padding(0).maxWidth(80))
+        .edgeLabels(e -> e.padding(0))
+        .measurer((line, style) -> new TextMetrics(80 * line.length(), 24)).build();
+    var layout = new RecordingEngine() {
+      public LabeledLayoutResult layoutWithEdgeLabels(DiagramData diagram, LayoutOptions options,
+          EdgeLabelSize size) {
+        var geometry = new LayoutResult(List.of(new PositionedNode("g", 100, 100, 500, 300),
+            new PositionedNode("a", 140, 180, 100, 40), new PositionedNode("b", 400, 180, 100, 40)),
+            List.of(new RoutedEdge(0, List.of(new Point(240, 200), new Point(280, 200),
+                new Point(280, 300), new Point(400, 300), new Point(400, 200)))));
+        return new LabeledLayoutResult(geometry,
+            List.of(new PositionedEdgeLabel(0, 280, 228, 80, 24)));
+      }
+    };
+    var xml = b.layout(layout).autoSize(sizing).build().toXml(grouped);
+    var document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        .parse(new InputSource(new StringReader(xml)));
+    var cells = document.getElementsByTagName("mxCell");
+    var group = (Element) cells.item(2);
+    assertEquals("A\nB", group.getAttribute("value"));
+    assertTrue(group.getAttribute("style").contains("startSize=48.0;"));
+    var edge = (Element) cells.item(5);
+    assertEquals(group.getAttribute("id"), edge.getAttribute("parent"));
+    var points = (Element) edge.getElementsByTagName("Array").item(0);
+    var bend = (Element) points.getElementsByTagName("mxPoint").item(0);
+    assertEquals(180, Double.parseDouble(bend.getAttribute("x")));
+    assertEquals(100, Double.parseDouble(bend.getAttribute("y")));
+    // The label center (320, 240) is 60 pixels above the route midpoint (320, 300).
+    var offset = (Element) edge.getElementsByTagName("mxPoint").item(0);
+    assertEquals("offset", offset.getAttribute("as"));
+    assertEquals(0, Double.parseDouble(offset.getAttribute("x")));
+    assertEquals(-60, Double.parseDouble(offset.getAttribute("y")));
+  }
 
   @Test
   void precedence() {
@@ -199,7 +261,21 @@ class AutoSizeExportTest {
     assertEquals("Layout engine returned null labeled result", labeled.getMessage());
   }
 
-  private static LayoutResult fixed() {
+  private String decode(String fragment) throws Exception {
+    assertTrue(fragment.startsWith("#R"));
+    var compressed = Base64.getDecoder()
+        .decode(URLDecoder.decode(fragment.substring(2), StandardCharsets.UTF_8));
+    var inflater = new Inflater(true);
+    try (var input = new InflaterInputStream(new ByteArrayInputStream(compressed), inflater)) {
+      var encoded = new String(input.readAllBytes(), StandardCharsets.US_ASCII);
+      return URLDecoder.decode(encoded.replace("+", "%2B"), StandardCharsets.UTF_8);
+    }
+    finally {
+      inflater.end();
+    }
+  }
+
+  private LayoutResult fixed() {
     return new LayoutResult(
         List.of(new PositionedNode("a", 0, 0, 160, 60), new PositionedNode("b", 400, 0, 160, 60)),
         List.of(new RoutedEdge(0, List.of(new Point(160, 30), new Point(400, 30)))));
@@ -209,6 +285,10 @@ class AutoSizeExportTest {
     private DiagramData input;
     private EdgeLabelSize fallback;
     private int calls;
+
+    int layoutCalls() {
+      return calls;
+    }
 
     boolean lastWasLabeled() {
       return fallback != null;
