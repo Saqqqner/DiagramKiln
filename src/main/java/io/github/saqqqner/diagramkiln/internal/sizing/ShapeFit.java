@@ -40,7 +40,10 @@ final class ShapeFit {
   }
 
   static double minimumWidth(NodeStyle style, double widest) {
-    return Math.ceil(style.shape() == NodeShape.RECTANGLE ? widest : Math.nextUp(widest));
+    double pixels = Math.ceil(widest);
+    return style.shape() == NodeShape.RECTANGLE
+        ? pixels
+        : Math.max(pixels + 1, Math.ceil(Math.nextUp(widest)));
   }
 
   double minimumHeight(double width, double floor) {

@@ -16,9 +16,7 @@ final class EdgeLabelSizer {
   Box size(DiagramEdge edge, TargetSizeOptions target, EdgeLabelSize fallback) {
     var style = edge.style();
     var font = new TextStyle(style.fontSize(), style.bold());
-    double width = target.mode() == SizeMode.WRAP
-        ? Math.floor(target.maxWidth()) - 2 * target.padding()
-        : Double.POSITIVE_INFINITY;
+    double width = Box.widthLimit(target) - 2 * target.padding();
     var lines = wrapper.wrap(edge.label(), font, width, target.wrapMode());
     boolean grow = target.mode() == SizeMode.GROW_ONLY;
     return Box.rectangle(lines, target.padding(),

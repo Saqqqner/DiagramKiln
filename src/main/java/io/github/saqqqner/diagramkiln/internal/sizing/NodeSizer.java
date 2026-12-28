@@ -21,10 +21,7 @@ final class NodeSizer {
     double minWidth = grow ? Math.max(base.width(), target.minWidth()) : target.minWidth();
     double minHeight = grow ? Math.max(base.height(), target.minHeight()) : target.minHeight();
     double pad = target.padding();
-    boolean wrap = target.mode() == SizeMode.WRAP;
-    double cap = wrap
-        ? Math.max(Math.ceil(minWidth), Math.floor(target.maxWidth()))
-        : Double.POSITIVE_INFINITY;
+    double cap = Box.widthLimit(target);
     if (style.shape() == NodeShape.RECTANGLE && (!style.rounded() || style.arcSize() == 0)) {
       var rows = wrapper.wrap(text, font, cap - 2 * pad, target.wrapMode());
       return Box.rectangle(rows, pad, minWidth, minHeight);
@@ -32,15 +29,17 @@ final class NodeSizer {
 
     var natural = wrapper.wrap(text, font, Double.POSITIVE_INFINITY, target.wrapMode());
     double naturalWidth = widest(natural);
-    if (!wrap) {
-      double limit = Math.max(Math.ceil(minWidth), Math.ceil(2 * (naturalWidth + 2 * pad)));
+    if (target.mode() != SizeMode.WRAP) {
+      double padded = naturalWidth + 2 * pad;
+      double limit = Math.max(Math.ceil(minWidth),
+          Math.max(ShapeFit.minimumWidth(style, padded), Math.ceil(2 * padded)));
       return search(style, natural, pad, minWidth, minHeight, limit, null).box();
     }
 
     // Force one cluster per row, including clusters whose advance is zero.
     double clusterWidth = widest(wrapper.wrap(text, font, -1, target.wrapMode()));
-    // At a pointed tip an exact-width row cannot fit at any height.
-    double usable = style.shape() == NodeShape.RECTANGLE ? cap : Math.nextDown(cap);
+    // Reserve a whole pixel across both tips. Subpixel gaps can require enormous heights.
+    double usable = style.shape() == NodeShape.RECTANGLE ? cap : cap - 1;
     double upper = Math.min(naturalWidth, usable - 2 * pad);
     double lower = Math.min(clusterWidth, upper);
     Candidate best = null;
@@ -75,10 +74,6 @@ final class NodeSizer {
 
   private Candidate search(NodeStyle style, Lines rows, double pad, double minWidth,
       double minHeight, double limit, Candidate best) {
-    // Prefer legal line breaks. When every arrangement splits a token, optimize area as usual.
-    if (best != null && !best.forcedBreak() && rows.forcedBreak()) {
-      return best;
-    }
     var bounds = Box.rectangle(rows, pad, minWidth, minHeight);
     var fit = new ShapeFit(style, rows, pad);
     double first = Math.max(bounds.width(), fit.minimumWidth());
@@ -120,11 +115,12 @@ final class NodeSizer {
     }
 
     boolean betterThan(Candidate other) {
-      if (forcedBreak != other.forcedBreak) {
-        return !forcedBreak;
-      }
       double area = box.width() * box.height();
       double otherArea = other.box.width() * other.box.height();
+      // Spend at most 25% extra area to keep words intact.
+      if (forcedBreak != other.forcedBreak) {
+        return forcedBreak ? area < otherArea / 1.25 : area / 1.25 <= otherArea;
+      }
       if (area != otherArea) {
         return area < otherArea;
       }

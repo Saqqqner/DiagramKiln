@@ -10,9 +10,14 @@ import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
 import io.github.saqqqner.diagramkiln.config.SizeMode;
 import io.github.saqqqner.diagramkiln.config.TargetSizeOptions;
 import io.github.saqqqner.diagramkiln.config.TextWrapMode;
+import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
+import io.github.saqqqner.diagramkiln.dto.DefaultEdge;
+import io.github.saqqqner.diagramkiln.dto.DefaultGroup;
+import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
 import io.github.saqqqner.diagramkiln.dto.NodeSize;
 import io.github.saqqqner.diagramkiln.style.NodeShape;
 import io.github.saqqqner.diagramkiln.style.NodeStyle;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +46,60 @@ class NodeSizerTest {
   private TargetSizeOptions workflowTarget(TextWrapMode mode) {
     return AutoSizeOptions.builder().nodes(n -> n.maxWidth(200).wrapMode(mode)).build().nodes()
         .orElseThrow();
+  }
+
+  @Test
+  void splitsWordsWhenKeepingThemWouldProduceExcessiveHeight() {
+    var approximate = new NodeSizer(new TextWrapper(TextMeasurers.approximate()));
+    String text = "aaaaaaaaaa";
+    for (var shape : List.of(NodeShape.DIAMOND, NodeShape.ELLIPSE)) {
+      var style = NodeStyle.builder().shape(shape).fontSize(12).build();
+      for (int cap : List.of(96, 97)) {
+        var target = AutoSizeOptions.builder().nodes(n -> n.maxWidth(cap)).build();
+        var explicit = approximate.size(text, style, target.nodes().orElseThrow(), BASE);
+        assertTrue(explicit.width() <= cap && explicit.height() < 200, explicit::toString);
+        assertTrue(explicit.value().contains("\n"));
+        assertEquals(text, explicit.value().replace("\n", ""));
+        var editor = AutoSizeOptions.builder()
+            .nodes(n -> n.maxWidth(cap).wrapMode(TextWrapMode.DRAWIO)).build();
+        assertEquals(new Box(text, explicit.width(), explicit.height()),
+            approximate.size(text, style, editor.nodes().orElseThrow(), BASE));
+      }
+    }
+  }
+
+  @Test
+  void leavesWholePixelClearanceForAnIndivisibleCluster() {
+    var fractional = new NodeSizer(
+        new TextWrapper((line, style) -> new TextMetrics(Math.nextDown(20.0), 12)));
+    String cluster = "e\u0301";
+    for (var shape : List.of(NodeShape.DIAMOND, NodeShape.ELLIPSE)) {
+      var style = NodeStyle.builder().shape(shape).build();
+      for (var mode : TextWrapMode.values()) {
+        var options = AutoSizeOptions.builder()
+            .nodes(n -> n.minWidth(1).padding(2).maxWidth(24).wrapMode(mode)).build();
+        var box = fractional.size(cluster, style, options.nodes().orElseThrow(), BASE);
+        assertEquals(cluster, box.value());
+        assertEquals(25, box.width());
+        assertTrue(box.height() <= 401);
+        checkCorner(shape, box, 12, 8);
+      }
+    }
+  }
+
+  @Test
+  void usesTheRoundedMinimumForEveryRectangularTarget() {
+    var wrapper = new TextWrapper((line, style) -> new TextMetrics(10.25 * line.length(), 12));
+    var target = AutoSizeOptions.builder()
+        .nodes(n -> n.padding(2).minHeight(1).minWidth(24.1).maxWidth(24.8)).build().nodes()
+        .orElseThrow();
+    var edge = new DefaultEdge("a", "b", "AB");
+    var group = new DefaultGroup("g", new DefaultDiagram("AB", List.of(), List.of()));
+    var expected = new Box("AB", 25, 16);
+    assertEquals(expected, new NodeSizer(wrapper).size("AB", NodeStyle.defaults(), target, BASE));
+    assertEquals(expected, new EdgeLabelSizer(wrapper).size(edge, target, new EdgeLabelSize(1, 1)));
+    assertEquals(new Box("AB", 25, Math.max(16, group.groupStyle().headerHeight())),
+        new GroupHeaderSizer(wrapper).size(group, target));
   }
 
   @Test
