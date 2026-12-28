@@ -121,11 +121,13 @@ class AutoSizeExportTest {
     var bend = (Element) points.getElementsByTagName("mxPoint").item(0);
     assertEquals(180, Double.parseDouble(bend.getAttribute("x")));
     assertEquals(100, Double.parseDouble(bend.getAttribute("y")));
-    // The label center (320, 240) is 60 pixels above the route midpoint (320, 300).
+    var geometry = (Element) edge.getElementsByTagName("mxGeometry").item(0);
+    assertEquals("0", geometry.getAttribute("relative"));
+    // The label center (320, 240) is 40 pixels below the endpoint midpoint (320, 200).
     var offset = (Element) edge.getElementsByTagName("mxPoint").item(0);
     assertEquals("offset", offset.getAttribute("as"));
     assertEquals(0, Double.parseDouble(offset.getAttribute("x")));
-    assertEquals(-60, Double.parseDouble(offset.getAttribute("y")));
+    assertEquals(40, Double.parseDouble(offset.getAttribute("y")));
   }
 
   @Test
