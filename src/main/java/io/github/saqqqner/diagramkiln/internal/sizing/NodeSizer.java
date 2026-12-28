@@ -39,11 +39,13 @@ final class NodeSizer {
 
     // Force one cluster per row, including clusters whose advance is zero.
     double clusterWidth = widest(wrapper.wrap(text, font, -1, target.wrapMode()));
-    double upper = Math.min(naturalWidth, cap - 2 * pad);
+    // At a pointed tip an exact-width row cannot fit at any height.
+    double usable = style.shape() == NodeShape.RECTANGLE ? cap : Math.nextDown(cap);
+    double upper = Math.min(naturalWidth, usable - 2 * pad);
     double lower = Math.min(clusterWidth, upper);
     Candidate best = null;
     Lines previous = null;
-    for (int i = 0; i < SAMPLES; i++) {
+    for (int i = SAMPLES - 1; i >= 0; i--) {
       double inner = sample(lower, upper, i);
       Lines rows = inner == naturalWidth
           ? natural
@@ -52,7 +54,7 @@ final class NodeSizer {
         best = search(style, rows, pad, minWidth, minHeight, cap, best);
         previous = rows;
       }
-      if (inner == upper) {
+      if (inner == lower) {
         break;
       }
     }
@@ -73,6 +75,10 @@ final class NodeSizer {
 
   private Candidate search(NodeStyle style, Lines rows, double pad, double minWidth,
       double minHeight, double limit, Candidate best) {
+    // Prefer legal line breaks. When every arrangement splits a token, optimize area as usual.
+    if (best != null && !best.forcedBreak() && rows.forcedBreak()) {
+      return best;
+    }
     var bounds = Box.rectangle(rows, pad, minWidth, minHeight);
     var fit = new ShapeFit(style, rows, pad);
     double first = Math.max(bounds.width(), fit.minimumWidth());
@@ -90,7 +96,8 @@ final class NodeSizer {
       }
       previous = width;
       double height = fit.minimumHeight(width, bounds.height());
-      var candidate = new Candidate(new Box(rows.value(), width, height), rows.rows().size());
+      var candidate = new Candidate(new Box(rows.value(), width, height), rows.rows().size(),
+          rows.forcedBreak());
       if (best == null || candidate.betterThan(best)) {
         best = candidate;
       }
@@ -105,7 +112,7 @@ final class NodeSizer {
     return index == SAMPLES - 1 ? last : first + (last - first) * (index / (SAMPLES - 1.0));
   }
 
-  private record Candidate(Box box, int rowCount) {
+  private record Candidate(Box box, int rowCount, boolean forcedBreak) {
     Candidate {
       if (!Double.isFinite(box.width() * box.height())) {
         throw new IllegalArgumentException("Shape area overflow");
@@ -113,6 +120,9 @@ final class NodeSizer {
     }
 
     boolean betterThan(Candidate other) {
+      if (forcedBreak != other.forcedBreak) {
+        return !forcedBreak;
+      }
       double area = box.width() * box.height();
       double otherArea = other.box.width() * other.box.height();
       if (area != otherArea) {

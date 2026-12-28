@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.saqqqner.diagramkiln.TextMeasurers;
 import io.github.saqqqner.diagramkiln.TextMetrics;
 import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
 import io.github.saqqqner.diagramkiln.config.SizeMode;
 import io.github.saqqqner.diagramkiln.config.TargetSizeOptions;
+import io.github.saqqqner.diagramkiln.config.TextWrapMode;
 import io.github.saqqqner.diagramkiln.dto.NodeSize;
 import io.github.saqqqner.diagramkiln.style.NodeShape;
 import io.github.saqqqner.diagramkiln.style.NodeStyle;
@@ -19,6 +21,27 @@ class NodeSizerTest {
   private static final NodeSize BASE = new NodeSize(160, 60);
   private final NodeSizer sizer = new NodeSizer(new TextWrapper(
       (line, style) -> new TextMetrics(10 * GRAPHEME.matcher(line).results().count(), 12)));
+
+  @Test
+  void preservesWordsInReleaseWorkflowShapes() {
+    checkWords("Ready to publish?", NodeStyle.builder().shape(NodeShape.DIAMOND).build());
+    checkWords("Announce release 🚀",
+        NodeStyle.builder().shape(NodeShape.ELLIPSE).bold(true).build());
+  }
+
+  private void checkWords(String text, NodeStyle style) {
+    var approximate = new NodeSizer(new TextWrapper(TextMeasurers.approximate()));
+    var explicit = approximate.size(text, style, workflowTarget(TextWrapMode.EXPLICIT), BASE);
+    var drawio = approximate.size(text, style, workflowTarget(TextWrapMode.DRAWIO), BASE);
+    assertEquals(text, explicit.value().replace(" \n", " "));
+    assertTrue(explicit.width() <= 200);
+    assertEquals(new Box(text, explicit.width(), explicit.height()), drawio);
+  }
+
+  private TargetSizeOptions workflowTarget(TextWrapMode mode) {
+    return AutoSizeOptions.builder().nodes(n -> n.maxWidth(200).wrapMode(mode)).build().nodes()
+        .orElseThrow();
+  }
 
   @Test
   void rectangle() {

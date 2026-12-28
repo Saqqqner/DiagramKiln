@@ -29,19 +29,21 @@ final class TextWrapper {
     StringBuilder output = mode == TextWrapMode.EXPLICIT ? new StringBuilder(text.length()) : null;
     List<TextMetrics> rows = new ArrayList<>();
     var breaks = HARD_BREAK.matcher(text);
+    boolean forcedBreak = false;
     int start = 0;
     while (breaks.find()) {
-      wrapLine(text.substring(start, breaks.start()), style, contentWidth, output, rows);
+      forcedBreak |= wrapLine(text.substring(start, breaks.start()), style, contentWidth, output,
+          rows);
       if (output != null) {
         output.append(text, breaks.start(), breaks.end());
       }
       start = breaks.end();
     }
-    wrapLine(text.substring(start), style, contentWidth, output, rows);
-    return new Lines(output == null ? text : output.toString(), rows);
+    forcedBreak |= wrapLine(text.substring(start), style, contentWidth, output, rows);
+    return new Lines(output == null ? text : output.toString(), rows, forcedBreak);
   }
 
-  private void wrapLine(String line, TextStyle style, double contentWidth, StringBuilder output,
+  private boolean wrapLine(String line, TextStyle style, double contentWidth, StringBuilder output,
       List<TextMetrics> rows) {
     TextMetrics fullLine = measure(line, style);
     if (line.isEmpty() || fullLine.width() <= contentWidth) {
@@ -49,7 +51,7 @@ final class TextWrapper {
       if (output != null) {
         output.append(line);
       }
-      return;
+      return false;
     }
 
     var iterator = BreakIterator.getLineInstance(Locale.ROOT);
@@ -73,6 +75,7 @@ final class TextWrapper {
 
     int start = 0;
     int nextBreak = 0;
+    boolean forcedBreak = false;
     while (start < ends.size() - 1) {
       int end = fittingEnd(line, style, contentWidth, ends, start);
       int preferred = start;
@@ -88,6 +91,7 @@ final class TextWrapper {
         chosen = end;
         metrics = measure(line.substring(from, ends.get(chosen)), style);
       }
+      forcedBreak |= chosen != preferred && chosen < ends.size() - 1;
       rows.add(metrics);
       if (output != null) {
         if (start > 0) {
@@ -97,6 +101,7 @@ final class TextWrapper {
       }
       start = chosen;
     }
+    return forcedBreak;
   }
 
   private int fittingEnd(String line, TextStyle style, double contentWidth, List<Integer> ends,
