@@ -9,6 +9,10 @@ public interface TextMeasurer {
   /**
    * Measures a line, including leading and trailing spaces.
    *
+   * <p>
+   * When a whole line exceeds the available width, the search for optimal wrap points assumes that
+   * width does not decrease as graphemes are appended to a candidate row.
+   *
    * @param line
    *          non-null text without CR or LF, possibly empty
    * @param style

@@ -114,6 +114,16 @@ class TextWrapperTest {
   }
 
   @Test
+  void keepsTheWholeLineWhenItsWidthFitsDespiteAWiderPrefix() {
+    var wrapper = new TextWrapper(
+        (line, style) -> line.equals("AB") ? new TextMetrics(9, 12) : new TextMetrics(12, 12));
+
+    var result = wrapper.wrap("AB", PLAIN, 10, EXPLICIT);
+    assertEquals("AB", result.value());
+    assertEquals(List.of(new TextMetrics(9, 12)), result.rows());
+  }
+
+  @Test
   void verifiesWidthAtThePreferredBreak() {
     var wrapper = new TextWrapper(
         (line, style) -> line.equals("AB ") ? new TextMetrics(50, 12) : metrics(line));

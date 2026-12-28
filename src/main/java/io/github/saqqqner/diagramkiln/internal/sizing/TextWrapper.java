@@ -43,8 +43,9 @@ final class TextWrapper {
 
   private void wrapLine(String line, TextStyle style, double contentWidth, StringBuilder output,
       List<TextMetrics> rows) {
-    if (line.isEmpty() || contentWidth == Double.POSITIVE_INFINITY) {
-      rows.add(measure(line, style));
+    TextMetrics fullLine = measure(line, style);
+    if (line.isEmpty() || fullLine.width() <= contentWidth) {
+      rows.add(fullLine);
       if (output != null) {
         output.append(line);
       }
@@ -80,7 +81,9 @@ final class TextWrapper {
       }
       int from = ends.get(start);
       int chosen = preferred > start ? preferred : end;
-      TextMetrics metrics = measure(line.substring(from, ends.get(chosen)), style);
+      TextMetrics metrics = start == 0 && chosen == ends.size() - 1
+          ? fullLine
+          : measure(line.substring(from, ends.get(chosen)), style);
       if (chosen != end && metrics.width() > contentWidth) {
         chosen = end;
         metrics = measure(line.substring(from, ends.get(chosen)), style);
@@ -103,7 +106,8 @@ final class TextWrapper {
     int fitting = start;
     int probe = start + 1;
     // Probe nearby grapheme ends first so oversized runs never require measuring their full suffix.
-    while (measure(line.substring(from, ends.get(probe)), style).width() <= contentWidth) {
+    while ((start != 0 || probe < last)
+        && measure(line.substring(from, ends.get(probe)), style).width() <= contentWidth) {
       fitting = probe;
       if (fitting == last) {
         return last;
