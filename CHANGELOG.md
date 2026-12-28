@@ -6,6 +6,13 @@ The latest tagged release is **1.1.0**. The unreleased section describes changes
 
 ### Added
 
+- Use `Diagrams.document()` to assemble diagrams into one editable draw.io file with ordered
+  tabs and stable page IDs. Export XML, a URL fragment for all pages, or both together. See the
+  [multi-page guide](docs/USER-GUIDE.md#multi-page-documents-120).
+- Choose one of six preset themes or build a custom theme for nodes, groups and connections.
+  Per-property overrides work with the DSL and application DTOs on every tab. See the
+  [theme guide](docs/USER-GUIDE.md#themes-and-property-overrides-120) and
+  [runnable example](examples/ThemeDiagram.java).
 - Enable `DrawioExporter.builder().autoSize()` to size nodes, edge labels and group headers
   from their text. Existing exports keep their previous behavior. Explicit sizes take priority.
 - Configure each target separately with `FIT_CONTENT`, `GROW_ONLY` or `WRAP`. Choose explicit

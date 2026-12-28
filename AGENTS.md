@@ -5,6 +5,18 @@ into editable draw.io XML, using ELK for layout. Maven coordinates are
 `io.github.saqqqner:diagram-kiln`; the base package and automatic module name remain
 `io.github.saqqqner.diagramkiln`. Historical 1.0.x releases used Maven groupId `io.github.saqqqner`.
 
+## Agent responsibilities
+
+- The lead agent writes and revises design specifications personally. Keep authorship with
+  the lead throughout review and hand the approved specification to each implementer.
+- Workers use `gpt-6.2-sol` (Sol 6.2) with `reasoning_effort` explicitly set to `high`
+  for all delegated work except reviews.
+- Reviewers use `gpt-6.3-astra` (Astra 6.3) with `reasoning_effort` explicitly set to
+  `medium` for specification reviews, code reviews, follow-up reviews and final reviews.
+  Keep reviewers independent of the workers.
+- Select the model explicitly when dispatching each agent. When splitting independent
+  features, give each worker its own scope and coordinate changes to shared files.
+
 ## Repository map
 
 - `src/main/java/io/github/saqqqner/diagramkiln`: public input interfaces, DSL and exporter.

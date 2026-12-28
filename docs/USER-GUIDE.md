@@ -32,8 +32,9 @@ DOM or native compressor. Each new export is independent; there is no diagram ca
 Existing `toXml` does not compress, and calling the two old methods separately still runs
 layout twice. Custom engines retain their existing thread-safety responsibility.
 
-Only `DrawioExporter.export` guarantees a matching pair. The public record constructor
-rejects null components but accepts arbitrary non-null strings without parsing them.
+`DrawioExporter.export` and `DrawioExporter.exportDocument` each return a matching pair.
+The public record constructor rejects null components and accepts arbitrary non-null
+strings without parsing them.
 
 Encoding is compatible with the draw.io decoder: UTF-8 XML → URI encoding → raw DEFLATE without
 a zlib header → Base64 → URI encoding of Base64. The implementation uses JDK `URLEncoder` and
@@ -46,6 +47,62 @@ Generating a fragment makes no network requests.
 The internal `DrawioXmlWriter` provides `write(...)` and `writeFragment(...)`; application code
 should use `DrawioExporter`. See `examples/DrawioFragmentExample.java` for both outputs.
 Encoding was checked against the [draw.io format documentation](https://github.com/jgraph/drawio/wiki/File-Format#compression).
+
+## Multi-page documents (1.2.0)
+
+```java
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+var overview = Diagrams.diagram("Internal overview")
+    .node("api", "API").node("db", "Storage").edge("api", "db", "Reads").build();
+var payments = Diagrams.diagram("Internal payment workflow")
+    .node("api", "Payment API").node("bank", "Bank").edge("api", "bank", "Pays").build();
+var document = Diagrams.document()
+    .page("overview", "Overview", overview)
+    .page("payments", "Payments", payments)
+    .build();
+
+var exporter = DrawioExporter.builder().autoSize().build();
+var result = exporter.exportDocument(document);
+Files.writeString(Path.of("system.drawio"), result.xml(), StandardCharsets.UTF_8);
+String url = "https://app.diagrams.net/?splash=0" + result.drawioFragment();
+```
+
+Tabs follow registration order. Keep a page's ID when you rename or reorder its tab. Page IDs
+are unique and case-sensitive, titles may repeat, and both must be nonblank XML 1.0 text. The
+three arguments to `page(id, title, diagram)` supply the ID, visible title and graph independently.
+Each page owns its diagram tree, including nested groups. Node and group IDs must be unique
+within that tree, so both pages can use `api`. Connections resolve within their own page.
+
+`page(...)` validates metadata and retains the reference to a non-null `DiagramData`. Use a
+built DSL diagram or an application DTO. `build()` requires at least one registration, then
+validates and snapshots each graph into an immutable document. Each build sees the current DTO
+data. Changes to DTOs or the builder after a build have no effect on that document. A page may
+contain an empty graph. Sizing and layout run during export, using the same settings on each page.
+
+| `DrawioExporter` method | Result |
+| --- | --- |
+| `documentToXml(document)` | One editable XML document, without compression. Save it as UTF-8. |
+| `documentToDrawioFragment(document)` | One URI-safe `#R` fragment containing the complete document. |
+| `exportDocument(document)` | Matching XML and fragment from one layout per page and one XML serialization. |
+
+Append the fragment to the editor URL as returned. Browser and application URL length limits
+apply to the full document. Use the `.drawio` file when a URL is too long.
+
+Invalid metadata, diagram data and returned geometry raise `IllegalArgumentException`. Page
+graph validation and geometry validation include the page ID and preserve the original cause.
+Export processes pages in order and stops at the first failure without returning a partial
+result. Exceptions thrown by a custom layout engine propagate to the caller.
+
+The runnable [MultiPageDiagram](../examples/MultiPageDiagram.java) adds nested groups and a
+cross-group connection. Follow the [repository example commands](#run-the-repository-examples)
+with the snapshot JAR and `MultiPageDiagram` as the class name. It writes
+`target/multi-page.drawio` and `target/multi-page.drawio.url` by default. Pass a file path as the
+first argument to write the XML there and the URL alongside it with an added `.url` suffix.
 
 ## Nested groups and styles
 
@@ -130,7 +187,99 @@ and nonnegative.
 Shapes: `RECTANGLE`, `ELLIPSE`, `DIAMOND`. Arrowheads: `NONE`, `CLASSIC`, `BLOCK`, `OPEN`, `DIAMOND`.
 Colors use `#RRGGBB`; fill and stroke also accept `none`. Dimensions are in pixels and font sizes
 are in pixels. Stroke widths and font sizes must be finite and positive; `headerHeight=0` is valid.
-DSL calls without an explicit style use defaults().
+
+## Themes and property overrides (1.2.0)
+
+Set a theme on the exporter to reuse the same diagram with different appearances. This order
+workflow keeps its bold diamond and dashed retry connection across themes.
+
+```java
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.style.DiagramTheme;
+import io.github.saqqqner.diagramkiln.style.EdgeStyle;
+import io.github.saqqqner.diagramkiln.style.NodeShape;
+import io.github.saqqqner.diagramkiln.style.NodeStyle;
+import io.github.saqqqner.diagramkiln.style.Themes;
+
+var decision = NodeStyle.builder().shape(NodeShape.DIAMOND).bold(true).buildOverrides();
+var retry = EdgeStyle.builder().dashed(true).buildOverrides();
+var flow = Diagrams.diagram("Order")
+    .node("start", "New")
+    .nodeWithOverrides("check", "Paid?", decision)
+    .edge("start", "check", "Check payment")
+    .edgeWithOverrides("check", "start", "Retry", retry)
+    .build();
+
+var exporter = DrawioExporter.builder().theme(Themes.MODERN).autoSize().build();
+String xml = exporter.toXml(flow);
+```
+
+`Themes` provides `DEFAULT`, `MINIMAL`, `MODERN`, `PASTEL`, `DARK` and `MONOCHROME`.
+`DEFAULT` is used when you omit `theme(...)`. Use it to reset the appearance on a builder.
+Themes cover node styles, group titles and borders, and edge and edge-label styles. Every
+element uses its own theme category, including children of groups. A document uses the same
+theme on every tab. The theme leaves the draw.io canvas under the editor's control. `DARK`
+uses dark shapes with light text, and its edge-label text assumes a light canvas.
+
+### Style precedence
+
+| Input | Effective style |
+| --- | --- |
+| DSL call with omitted style | Inherit the whole theme category. |
+| DSL call with a complete style | Use the supplied complete style, including an explicit `defaults()`. |
+| DSL or DTO with property overrides | Apply only the specified properties over the theme category. |
+| Legacy DTO whose complete style equals the library default | Inherit the whole theme category. |
+| Legacy DTO with any other complete style | Use the supplied complete style. |
+
+For example, `new DefaultNode("api", "API")` and
+`new DefaultNode("api", "API", NodeStyle.defaults())` store identical values. To pin every
+library default in an application DTO, implement `NodeWithOverrides` and return
+`NodeStyleOverrides.all(NodeStyle.defaults())` from `nodeOverrides()`. The equivalent
+capabilities for groups and connections are `GroupWithOverrides` and `EdgeWithOverrides`.
+
+### Switch a complete style to property overrides
+
+Use `build()` with `node(...)` to supply all node properties. To set only rounding, switch
+to `buildOverrides()` and `nodeWithOverrides(...)`. An explicit `false` still counts as a
+selection, so the node keeps its square corners under `MODERN` and `PASTEL`.
+
+```java
+var complete = Diagrams.diagram("Complete style")
+    .node("api", "API", NodeStyle.builder().rounded(false).build())
+    .build();
+var selective = Diagrams.diagram("Selected properties")
+    .nodeWithOverrides("api", "API", NodeStyle.builder().rounded(false).buildOverrides())
+    .build();
+```
+
+The corresponding DSL methods are `groupWithOverrides(...)` and `edgeWithOverrides(...)`.
+Keep any explicit node dimensions, leaf constraints, or edge-label dimensions when you change
+the call. The exporter resolves theme styles before measuring text during automatic sizing.
+
+### Build a custom theme
+
+`DiagramTheme.builder()` starts from the library defaults. The `node`, `group` and `edge`
+setters each replace one whole category. Use `applyTo` to change selected properties of an
+existing style before supplying it to the builder.
+
+```java
+var custom = DiagramTheme.builder()
+    .node(NodeStyle.builder().fontSize(16).buildOverrides().applyTo(Themes.MODERN.node()))
+    .group(Themes.MODERN.group())
+    .edge(Themes.MODERN.edge())
+    .build();
+var document = Diagrams.document()
+    .page("overview", "Overview", selective)
+    .page("orders", "Orders", flow)
+    .build();
+var result = DrawioExporter.builder().autoSize().theme(custom).build().exportDocument(document);
+```
+
+Follow the [repository example commands](#run-the-repository-examples) with the snapshot JAR
+and [ThemeDiagram.java](../examples/ThemeDiagram.java). Run `ThemeDiagram` with a directory
+as its first argument. It writes one editable two-tab `.drawio` file for each preset, using
+the preset names as filenames. The default destination is `target/themes`.
 
 ## Layout DSL
 
@@ -593,7 +742,7 @@ immediately with `IllegalArgumentException` identifying the field (and route ind
 Custom layout engines may propagate their own exceptions; the exporter does not translate
 arbitrary engine failures. XML infrastructure failures are wrapped in IllegalStateException.
 
-Each export contains one page. Labels are escaped plain text, without HTML interpretation.
+Labels are escaped plain text, without HTML interpretation.
 By default, increase individual sizes or the global node size for longer text or larger fonts.
 Even with automatic sizing, layout cannot guarantee that all overlaps are eliminated. Practical
 nesting depth is limited by JVM resources. The default exporter is reusable; custom layout

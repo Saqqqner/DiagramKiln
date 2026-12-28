@@ -1,5 +1,7 @@
 package io.github.saqqqner.diagramkiln.style;
 
+import java.util.EnumSet;
+
 /**
  * Immutable, validated group appearance. Values do not resize text automatically.
  *
@@ -66,9 +68,12 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
   }
 
   /**
-   * Mutable appearance builder. Completed styles are independent of later changes.
+   * Mutable appearance builder. Completed styles and overrides are independent of later changes.
    */
   public static final class Builder {
+    private final EnumSet<GroupStyleOverrides.Field> selectedFields = EnumSet
+        .noneOf(GroupStyleOverrides.Field.class);
+
     private String fillColor = "#FFFFFF";
     private String strokeColor = "#000000";
     private double strokeWidth = 1;
@@ -90,6 +95,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      */
     public Builder fillColor(String value) {
       fillColor = value;
+      selectedFields.add(GroupStyleOverrides.Field.FILL_COLOR);
       return this;
     }
 
@@ -102,6 +108,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      */
     public Builder strokeColor(String value) {
       strokeColor = value;
+      selectedFields.add(GroupStyleOverrides.Field.STROKE_COLOR);
       return this;
     }
 
@@ -114,6 +121,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      */
     public Builder strokeWidth(double value) {
       strokeWidth = value;
+      selectedFields.add(GroupStyleOverrides.Field.STROKE_WIDTH);
       return this;
     }
 
@@ -126,6 +134,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      */
     public Builder dashed(boolean value) {
       dashed = value;
+      selectedFields.add(GroupStyleOverrides.Field.DASHED);
       return this;
     }
 
@@ -138,6 +147,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      */
     public Builder fontColor(String value) {
       fontColor = value;
+      selectedFields.add(GroupStyleOverrides.Field.FONT_COLOR);
       return this;
     }
 
@@ -150,6 +160,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      */
     public Builder fontSize(double value) {
       fontSize = value;
+      selectedFields.add(GroupStyleOverrides.Field.FONT_SIZE);
       return this;
     }
 
@@ -162,6 +173,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      */
     public Builder bold(boolean value) {
       bold = value;
+      selectedFields.add(GroupStyleOverrides.Field.BOLD);
       return this;
     }
 
@@ -174,6 +186,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      */
     public Builder headerHeight(double value) {
       headerHeight = value;
+      selectedFields.add(GroupStyleOverrides.Field.HEADER_HEIGHT);
       return this;
     }
 
@@ -187,6 +200,18 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
     public GroupStyle build() {
       return new GroupStyle(fillColor, strokeColor, strokeWidth, dashed, fontColor, fontSize, bold,
           headerHeight);
+    }
+
+    /**
+     * Captures the current values of properties explicitly set on this builder. Properties with no
+     * setter call inherit from the base style.
+     *
+     * @return the immutable group style overrides
+     * @throws IllegalArgumentException
+     *           if a color or size is invalid
+     */
+    public GroupStyleOverrides buildOverrides() {
+      return new GroupStyleOverrides(build(), selectedFields);
     }
   }
 }

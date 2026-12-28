@@ -4,18 +4,22 @@ import io.github.saqqqner.diagramkiln.DiagramData;
 import io.github.saqqqner.diagramkiln.DiagramEdge;
 import io.github.saqqqner.diagramkiln.DiagramGroup;
 import io.github.saqqqner.diagramkiln.DiagramNode;
+import io.github.saqqqner.diagramkiln.EdgeWithOverrides;
 import io.github.saqqqner.diagramkiln.GroupHeaderLayout;
-import io.github.saqqqner.diagramkiln.SizedDiagramNode;
-import io.github.saqqqner.diagramkiln.SizedDiagramEdge;
-import io.github.saqqqner.diagramkiln.dto.SizedEdge;
+import io.github.saqqqner.diagramkiln.GroupWithOverrides;
 import io.github.saqqqner.diagramkiln.LayoutDiagramNode;
-import io.github.saqqqner.diagramkiln.dto.LayoutNode;
-import io.github.saqqqner.diagramkiln.dto.SizedLayoutNode;
+import io.github.saqqqner.diagramkiln.NodeWithOverrides;
+import io.github.saqqqner.diagramkiln.SizedDiagramEdge;
+import io.github.saqqqner.diagramkiln.SizedDiagramNode;
 import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
 import io.github.saqqqner.diagramkiln.dto.DefaultEdge;
 import io.github.saqqqner.diagramkiln.dto.DefaultGroup;
 import io.github.saqqqner.diagramkiln.dto.DefaultNode;
+import io.github.saqqqner.diagramkiln.dto.LayoutNode;
+import io.github.saqqqner.diagramkiln.dto.SizedEdge;
+import io.github.saqqqner.diagramkiln.dto.SizedLayoutNode;
 import io.github.saqqqner.diagramkiln.dto.SizedNode;
+import io.github.saqqqner.diagramkiln.internal.style.OverrideSnapshots;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -62,69 +66,100 @@ public final class DiagramValidator {
       if (node == null)
         throw new IllegalArgumentException("nodes must not contain null");
       String id = id(node.id(), "node.id");
-      if (node instanceof DiagramGroup group) {
-        if (node instanceof SizedDiagramNode)
-          throw new IllegalArgumentException("group " + id + " must not declare a leaf size");
-        if (node instanceof LayoutDiagramNode)
-          throw new IllegalArgumentException("group " + id + " must not declare a leaf layout");
-        var nested = capture(group.diagram(), active);
-        var style = group.groupStyle();
-        requireStyle(style, "group " + id);
-        String label = text(group.label(), "group.label");
-        // Only the sealed library implementation already owns immutable prepared children.
-        nodes.add(group instanceof GroupHeaderLayout
-            ? group
-            : new DefaultGroup(id, label, nested, style));
-      }
-      else {
-        var style = node.style();
-        requireStyle(style, "node " + id);
-        String label = text(node.label(), "node.label");
-        var layout = node instanceof LayoutDiagramNode configured ? configured.layout() : null;
-        if (node instanceof LayoutDiagramNode && layout == null)
-          throw new IllegalArgumentException("node " + id + " layout must not be null");
-        if (node instanceof SizedDiagramNode sized) {
-          var size = sized.size();
-          if (size == null)
-            throw new IllegalArgumentException("node " + id + " size must not be null");
-          nodes.add(layout == null
-              ? new SizedNode(id, label, style, size)
-              : new SizedLayoutNode(id, label, style, size, layout));
-        }
-        else
-          nodes.add(layout == null
-              ? new DefaultNode(id, label, style)
-              : new LayoutNode(id, label, style, layout));
-      }
+      nodes.add(node instanceof DiagramGroup group
+          ? captureGroup(id, group, active)
+          : captureLeaf(id, node));
     }
     for (var edge : inputEdges) {
       if (edge == null)
         throw new IllegalArgumentException("edges must not contain null");
-      String source = id(edge.sourceId(), "edge.sourceId");
-      String target = id(edge.targetId(), "edge.targetId");
-      var style = edge.style();
-      requireStyle(style, "edge");
-      String label = text(edge.label(), "edge.label");
-      if (edge instanceof SizedDiagramEdge sized) {
-        var size = sized.labelSize();
-        if (size == null)
-          throw new IllegalArgumentException(
-              "edge " + source + " -> " + target + " label size must not be null");
-        edges.add(new SizedEdge(source, target, label, style, size));
-      }
-      else
-        edges.add(new DefaultEdge(source, target, label, style));
+      edges.add(captureEdge(edge));
     }
     active.remove(data);
     return new DefaultDiagram(name, nodes, edges);
   }
 
-  private static void requireStyle(Object style, String context) {
-    if (style == null)
-      throw new IllegalArgumentException(context + " style must not be null");
+  private static DiagramGroup captureGroup(String id, DiagramGroup group, Set<DiagramData> active) {
+    String context = "group " + id;
+    if (group instanceof SizedDiagramNode)
+      throw new IllegalArgumentException(context + " must not declare a leaf size");
+    if (group instanceof LayoutDiagramNode)
+      throw new IllegalArgumentException(context + " must not declare a leaf layout");
+    if (group instanceof NodeWithOverrides)
+      throw new IllegalArgumentException(context + " must not declare leaf overrides");
+    var nested = capture(group.diagram(), active);
+    if (group instanceof GroupWithOverrides selected) {
+      var overrides = require(selected.groupOverrides(), context + " overrides");
+      String label = text(group.label(), "group.label");
+      return OverrideSnapshots.group(id, label, nested, overrides);
+    }
+    var style = require(group.groupStyle(), context + " style");
+    String label = text(group.label(), "group.label");
+    // Only the sealed library implementation already owns immutable prepared children.
+    return group instanceof GroupHeaderLayout ? group : new DefaultGroup(id, label, nested, style);
   }
 
-  private static String id(String value, String field) {
+  private static DiagramNode captureLeaf(String id, DiagramNode node) {
+    String context = "node " + id;
+    var overrides = node instanceof NodeWithOverrides selected
+        ? require(selected.nodeOverrides(), context + " overrides")
+        : null;
+    var style = overrides == null ? require(node.style(), context + " style") : null;
+    String label = text(node.label(), "node.label");
+    var layout = node instanceof LayoutDiagramNode configured
+        ? require(configured.layout(), context + " layout")
+        : null;
+    var size = node instanceof SizedDiagramNode sized
+        ? require(sized.size(), context + " size")
+        : null;
+    if (overrides != null)
+      return OverrideSnapshots.node(id, label, overrides, size, layout);
+    if (size == null)
+      return layout == null
+          ? new DefaultNode(id, label, style)
+          : new LayoutNode(id, label, style, layout);
+    return layout == null
+        ? new SizedNode(id, label, style, size)
+        : new SizedLayoutNode(id, label, style, size, layout);
+  }
+
+  private static DiagramEdge captureEdge(DiagramEdge edge) {
+    String source = id(edge.sourceId(), "edge.sourceId");
+    String target = id(edge.targetId(), "edge.targetId");
+    String context = "edge " + source + " -> " + target;
+    var overrides = edge instanceof EdgeWithOverrides selected
+        ? require(selected.edgeOverrides(), context + " overrides")
+        : null;
+    var style = overrides == null ? require(edge.style(), "edge style") : null;
+    String label = text(edge.label(), "edge.label");
+    var size = edge instanceof SizedDiagramEdge sized
+        ? require(sized.labelSize(), context + " label size")
+        : null;
+    if (overrides != null)
+      return OverrideSnapshots.edge(source, target, label, overrides, size);
+    return size == null
+        ? new DefaultEdge(source, target, label, style)
+        : new SizedEdge(source, target, label, style, size);
+  }
+
+  private static <T> T require(T value, String field) {
+    if (value == null)
+      throw new IllegalArgumentException(field + " must not be null");
+    return value;
+  }
+
+  /**
+   * Validates nonblank XML 1.0 text without changing its spelling or whitespace.
+   *
+   * @param value
+   *          text to validate
+   * @param field
+   *          field description for validation errors
+   * @return the supplied text
+   * @throws IllegalArgumentException
+   *           if the text is null, blank or contains a character forbidden in XML 1.0
+   */
+  public static String id(String value, String field) {
     text(value, field);
     if (value.isBlank())
       throw new IllegalArgumentException(field + " must not be blank");

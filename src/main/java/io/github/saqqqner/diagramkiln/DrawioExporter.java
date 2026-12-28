@@ -4,33 +4,41 @@ import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
 import io.github.saqqqner.diagramkiln.config.Direction;
 import io.github.saqqqner.diagramkiln.config.LayoutOptions;
 import io.github.saqqqner.diagramkiln.config.TargetSizeOptions;
+import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
 import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
 import io.github.saqqqner.diagramkiln.internal.sizing.DiagramSizer;
+import io.github.saqqqner.diagramkiln.internal.sizing.PreparedDiagram;
 import io.github.saqqqner.diagramkiln.internal.sizing.PreparedGeometryValidator;
+import io.github.saqqqner.diagramkiln.internal.style.ThemeResolver;
 import io.github.saqqqner.diagramkiln.internal.validation.DiagramValidator;
 import io.github.saqqqner.diagramkiln.internal.xml.DrawioXmlWriter;
 import io.github.saqqqner.diagramkiln.layout.ElkLayout;
 import io.github.saqqqner.diagramkiln.layout.LayoutEngine;
+import io.github.saqqqner.diagramkiln.style.DiagramTheme;
+import io.github.saqqqner.diagramkiln.style.Themes;
 import java.util.List;
 
 /**
- * Converts Java diagram data to editable draw.io XML or a compressed #R URL fragment. Inputs are
- * validated and snapshotted for each export; callers must not mutate DTOs during capture. Reusable
- * with the default ELK adapter. Custom layout engines and text measurers must support concurrent
- * use if the exporter is shared across threads. Automatic sizing is disabled by default.
+ * Converts Java diagram data to editable draw.io XML or a compressed #R URL fragment. Single
+ * diagrams are snapshotted at export, and documents are snapshotted at build. Callers must not
+ * mutate DTOs during capture. Reusable with the default ELK adapter. Custom layout engines and text
+ * measurers must support concurrent use if the exporter is shared across threads. Automatic sizing
+ * is disabled by default.
  */
 public final class DrawioExporter {
   private final LayoutEngine layout;
   private final LayoutOptions options;
   private final EdgeLabelSize edgeLabelSize;
   private final AutoSizeOptions sizing;
+  private final DiagramTheme theme;
 
   private DrawioExporter(LayoutEngine layout, LayoutOptions options, EdgeLabelSize edgeLabelSize,
-      AutoSizeOptions sizing) {
+      AutoSizeOptions sizing, DiagramTheme theme) {
     this.layout = layout;
     this.options = options;
     this.edgeLabelSize = edgeLabelSize;
     this.sizing = sizing;
+    this.theme = theme;
   }
 
   /**
@@ -60,22 +68,33 @@ public final class DrawioExporter {
    */
   public String toXml(DiagramData diagram) {
     var snapshot = DiagramValidator.snapshot(diagram);
-    var prepared = sizing == null
-        ? null
-        : DiagramSizer.prepare(snapshot, options, sizing, edgeLabelSize, PreparedGroup::new);
-    var data = prepared == null ? snapshot : prepared.data();
-    if (edgeLabelSize != null) {
-      var result = layout.layoutWithEdgeLabels(data, options, edgeLabelSize);
-      if (prepared != null && result != null) {
-        PreparedGeometryValidator.validate(prepared, result.geometry(), result.labels());
-      }
-      return new DrawioXmlWriter().write(data, result);
+    var out = DrawioXmlWriter.newDocument();
+    appendPage(out, "page-1", snapshot.sectionName(), snapshot, false);
+    return out.finish();
+  }
+
+  /**
+   * Lays out the captured pages independently in document order with this exporter's settings.
+   * Returns XML with a UTF-8 declaration. Save it using UTF-8.
+   *
+   * @param document
+   *          non-null document containing captured diagram pages
+   * @return one uncompressed, editable draw.io document
+   * @throws IllegalArgumentException
+   *           if the document is null, page preparation fails validation or the engine returns
+   *           invalid geometry
+   * @throws UnsupportedOperationException
+   *           if label placement is enabled but the engine does not support it
+   */
+  public String documentToXml(DrawioDocument document) {
+    if (document == null) {
+      throw new IllegalArgumentException("Document must not be null");
     }
-    var result = layout.layout(data, options);
-    if (prepared != null && result != null) {
-      PreparedGeometryValidator.validate(prepared, result, List.of());
+    var out = DrawioXmlWriter.newDocument();
+    for (var page : document.pages()) {
+      appendPage(out, page.id(), page.name(), page.data(), true);
     }
-    return new DrawioXmlWriter().write(data, result);
+    return out.finish();
   }
 
   /**
@@ -95,6 +114,24 @@ public final class DrawioExporter {
    */
   public String toDrawioFragment(DiagramData diagram) {
     return new DrawioXmlWriter().writeFragment(toXml(diagram));
+  }
+
+  /**
+   * Lays out each captured page once and compresses the complete document into one URI-safe #R
+   * fragment. Append the fragment to the editor URL to open all pages. Use {@link #documentToXml}
+   * for file export when the fragment exceeds browser or application URL limits.
+   *
+   * @param document
+   *          non-null document containing captured diagram pages
+   * @return #R followed by URI-escaped Base64 of raw-DEFLATE-compressed URI-encoded XML
+   * @throws IllegalArgumentException
+   *           if the document is null, page preparation fails validation or the engine returns
+   *           invalid geometry
+   * @throws UnsupportedOperationException
+   *           if label placement is enabled but the engine does not support it
+   */
+  public String documentToDrawioFragment(DrawioDocument document) {
+    return new DrawioXmlWriter().writeFragment(documentToXml(document));
   }
 
   /**
@@ -118,6 +155,71 @@ public final class DrawioExporter {
   }
 
   /**
+   * Eagerly creates editable XML and a URI-safe draw.io fragment for all pages. Each page is laid
+   * out once, and the fragment decodes to the exact XML string returned by the pair. Accessors
+   * return the generated strings directly. Use {@link #documentToXml} for XML-only export.
+   *
+   * @param document
+   *          non-null document containing captured diagram pages
+   * @return two immutable strings describing the same document and page geometry
+   * @throws IllegalArgumentException
+   *           if the document is null, page preparation fails validation or the engine returns
+   *           invalid geometry
+   * @throws UnsupportedOperationException
+   *           if label placement is enabled but the engine does not support it
+   */
+  public DrawioExport exportDocument(DrawioDocument document) {
+    String xml = documentToXml(document);
+    return new DrawioExport(xml, new DrawioXmlWriter().writeFragment(xml));
+  }
+
+  private void appendPage(DrawioXmlWriter.DocumentWriter out, String id, String name,
+      DefaultDiagram snapshot, boolean documentPage) {
+    DefaultDiagram input;
+    PreparedDiagram prepared;
+    try {
+      input = ThemeResolver.resolve(snapshot, theme);
+      prepared = sizing == null
+          ? null
+          : DiagramSizer.prepare(input, options, sizing, edgeLabelSize, PreparedGroup::new);
+    }
+    catch (IllegalArgumentException error) {
+      throw pageError(id, documentPage, error);
+    }
+    var data = prepared == null ? input : prepared.data();
+    if (edgeLabelSize != null) {
+      var result = layout.layoutWithEdgeLabels(data, options, edgeLabelSize);
+      try {
+        if (prepared != null && result != null) {
+          PreparedGeometryValidator.validate(prepared, result.geometry(), result.labels());
+        }
+        out.appendPage(id, name, data, result);
+      }
+      catch (IllegalArgumentException error) {
+        throw pageError(id, documentPage, error);
+      }
+      return;
+    }
+    var result = layout.layout(data, options);
+    try {
+      if (prepared != null && result != null) {
+        PreparedGeometryValidator.validate(prepared, result, List.of());
+      }
+      out.appendPage(id, name, data, result);
+    }
+    catch (IllegalArgumentException error) {
+      throw pageError(id, documentPage, error);
+    }
+  }
+
+  private IllegalArgumentException pageError(String id, boolean documentPage,
+      IllegalArgumentException error) {
+    return documentPage
+        ? new IllegalArgumentException("Page '" + id + "': " + error.getMessage(), error)
+        : error;
+  }
+
+  /**
    * Mutable exporter configuration. Completed exporters retain their settings.
    */
   public static final class Builder {
@@ -125,6 +227,7 @@ public final class DrawioExporter {
     private LayoutOptions.Builder options = LayoutOptions.builder();
     private EdgeLabelSize edgeLabelSize;
     private AutoSizeOptions sizing;
+    private DiagramTheme theme = Themes.DEFAULT;
 
     private Builder() {
     }
@@ -138,6 +241,24 @@ public final class DrawioExporter {
      */
     public Builder layout(LayoutEngine layout) {
       this.layout = layout;
+      return this;
+    }
+
+    /**
+     * Sets the base appearance for every page before automatic sizing and layout. Omitted styles
+     * inherit the theme and explicit property selections are applied on top. Pass
+     * {@link Themes#DEFAULT} to restore the default appearance.
+     *
+     * @param theme
+     *          non-null immutable theme
+     * @return this builder
+     * @throws IllegalArgumentException
+     *           if the theme is null
+     */
+    public Builder theme(DiagramTheme theme) {
+      if (theme == null)
+        throw new IllegalArgumentException("theme must not be null");
+      this.theme = theme;
       return this;
     }
 
@@ -296,7 +417,7 @@ public final class DrawioExporter {
       if (fallback == null && sizing != null && sizing.edgeLabels().isPresent()) {
         fallback = new EdgeLabelSize(120, 24);
       }
-      return new DrawioExporter(layout, options.build(), fallback, sizing);
+      return new DrawioExporter(layout, options.build(), fallback, sizing, theme);
     }
   }
 }
