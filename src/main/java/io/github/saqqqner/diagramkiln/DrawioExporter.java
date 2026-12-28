@@ -4,8 +4,10 @@ import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
 import io.github.saqqqner.diagramkiln.config.Direction;
 import io.github.saqqqner.diagramkiln.config.LayoutOptions;
 import io.github.saqqqner.diagramkiln.config.TargetSizeOptions;
+import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
 import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
 import io.github.saqqqner.diagramkiln.internal.sizing.DiagramSizer;
+import io.github.saqqqner.diagramkiln.internal.sizing.PreparedDiagram;
 import io.github.saqqqner.diagramkiln.internal.sizing.PreparedGeometryValidator;
 import io.github.saqqqner.diagramkiln.internal.validation.DiagramValidator;
 import io.github.saqqqner.diagramkiln.internal.xml.DrawioXmlWriter;
@@ -14,10 +16,11 @@ import io.github.saqqqner.diagramkiln.layout.LayoutEngine;
 import java.util.List;
 
 /**
- * Converts Java diagram data to editable draw.io XML or a compressed #R URL fragment. Inputs are
- * validated and snapshotted for each export; callers must not mutate DTOs during capture. Reusable
- * with the default ELK adapter. Custom layout engines and text measurers must support concurrent
- * use if the exporter is shared across threads. Automatic sizing is disabled by default.
+ * Converts Java diagram data to editable draw.io XML or a compressed #R URL fragment. Single
+ * diagrams are snapshotted at export, and documents are snapshotted at build. Callers must not
+ * mutate DTOs during capture. Reusable with the default ELK adapter. Custom layout engines and text
+ * measurers must support concurrent use if the exporter is shared across threads. Automatic sizing
+ * is disabled by default.
  */
 public final class DrawioExporter {
   private final LayoutEngine layout;
@@ -60,22 +63,33 @@ public final class DrawioExporter {
    */
   public String toXml(DiagramData diagram) {
     var snapshot = DiagramValidator.snapshot(diagram);
-    var prepared = sizing == null
-        ? null
-        : DiagramSizer.prepare(snapshot, options, sizing, edgeLabelSize, PreparedGroup::new);
-    var data = prepared == null ? snapshot : prepared.data();
-    if (edgeLabelSize != null) {
-      var result = layout.layoutWithEdgeLabels(data, options, edgeLabelSize);
-      if (prepared != null && result != null) {
-        PreparedGeometryValidator.validate(prepared, result.geometry(), result.labels());
-      }
-      return new DrawioXmlWriter().write(data, result);
+    var out = DrawioXmlWriter.newDocument();
+    appendPage(out, "page-1", snapshot.sectionName(), snapshot, false);
+    return out.finish();
+  }
+
+  /**
+   * Lays out the captured pages independently in document order with this exporter's settings.
+   * Returns XML with a UTF-8 declaration. Save it using UTF-8.
+   *
+   * @param document
+   *          non-null document containing captured diagram pages
+   * @return one uncompressed, editable draw.io document
+   * @throws IllegalArgumentException
+   *           if the document is null, page preparation fails validation or the engine returns
+   *           invalid geometry
+   * @throws UnsupportedOperationException
+   *           if label placement is enabled but the engine does not support it
+   */
+  public String documentToXml(DrawioDocument document) {
+    if (document == null) {
+      throw new IllegalArgumentException("Document must not be null");
     }
-    var result = layout.layout(data, options);
-    if (prepared != null && result != null) {
-      PreparedGeometryValidator.validate(prepared, result, List.of());
+    var out = DrawioXmlWriter.newDocument();
+    for (var page : document.pages()) {
+      appendPage(out, page.id(), page.name(), page.data(), true);
     }
-    return new DrawioXmlWriter().write(data, result);
+    return out.finish();
   }
 
   /**
@@ -115,6 +129,51 @@ public final class DrawioExporter {
   public DrawioExport export(DiagramData diagram) {
     String xml = toXml(diagram);
     return new DrawioExport(xml, new DrawioXmlWriter().writeFragment(xml));
+  }
+
+  private void appendPage(DrawioXmlWriter.DocumentWriter out, String id, String name,
+      DefaultDiagram snapshot, boolean documentPage) {
+    var input = snapshot;
+    PreparedDiagram prepared;
+    try {
+      prepared = sizing == null
+          ? null
+          : DiagramSizer.prepare(input, options, sizing, edgeLabelSize, PreparedGroup::new);
+    }
+    catch (IllegalArgumentException error) {
+      throw pageError(id, documentPage, error);
+    }
+    var data = prepared == null ? input : prepared.data();
+    if (edgeLabelSize != null) {
+      var result = layout.layoutWithEdgeLabels(data, options, edgeLabelSize);
+      try {
+        if (prepared != null && result != null) {
+          PreparedGeometryValidator.validate(prepared, result.geometry(), result.labels());
+        }
+        out.appendPage(id, name, data, result);
+      }
+      catch (IllegalArgumentException error) {
+        throw pageError(id, documentPage, error);
+      }
+      return;
+    }
+    var result = layout.layout(data, options);
+    try {
+      if (prepared != null && result != null) {
+        PreparedGeometryValidator.validate(prepared, result, List.of());
+      }
+      out.appendPage(id, name, data, result);
+    }
+    catch (IllegalArgumentException error) {
+      throw pageError(id, documentPage, error);
+    }
+  }
+
+  private IllegalArgumentException pageError(String id, boolean documentPage,
+      IllegalArgumentException error) {
+    return documentPage
+        ? new IllegalArgumentException("Page '" + id + "': " + error.getMessage(), error)
+        : error;
   }
 
   /**
