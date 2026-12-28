@@ -413,21 +413,81 @@ Use `:` instead of `;` on Linux/macOS. The example writes matching UTF-8 XML and
 
 ## Automatic sizing (1.2.0)
 
-On the development branch, enable measurement before layout with
+In a checkout that includes the sizing API, enable measurement before layout with
 `DrawioExporter.builder().autoSize().build()`. This fits leaf nodes, nonempty edge labels and
 group titles while keeping text editable on the original cells. Existing exports skip measurement.
-To choose targets or adjust their settings, use the configuration types in
-`io.github.saqqqner.diagramkiln.config` and `TextMeasurers` from the root package.
+The [README quick start](../README.md#automatic-sizing-development-120) shows how to install the
+snapshot and export a complete diagram.
+
+### Select targets
+
+Use the following options to size leaf nodes and group headers. Omit `edgeLabels(...)`
+to keep edge labels under the manual placement settings.
 
 ```java
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
+import io.github.saqqqner.diagramkiln.config.SizeMode;
+
 var sizing = AutoSizeOptions.builder()
     .nodes(n -> n.mode(SizeMode.WRAP).minWidth(120).maxWidth(320).padding(12))
-    .edgeLabels(e -> e.maxWidth(200))
-    .groupHeaders(g -> g.wrapMode(TextWrapMode.EXPLICIT))
-    .measurer(TextMeasurers.approximate())
+    .groupHeaders(g -> g.maxWidth(240))
     .build();
 var custom = DrawioExporter.builder().autoSize(sizing).build();
 ```
+
+### Mix automatic and manual dimensions
+
+Use `GROW_ONLY` to keep the global node size as a floor. A node with explicit dimensions
+keeps that size and bypasses wrapping. Explicit edge-label dimensions likewise take
+precedence when automatic edge-label sizing is enabled.
+
+```java
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
+import io.github.saqqqner.diagramkiln.config.SizeMode;
+import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
+import io.github.saqqqner.diagramkiln.style.EdgeStyle;
+
+var diagram = Diagrams.diagram("Order review")
+    .node("review", "Review payment and shipping details")
+    .node("done", "Done", 90, 40)
+    .edge("review", "done", "Approved", EdgeStyle.defaults(), new EdgeLabelSize(100, 24))
+    .build();
+var sizing = AutoSizeOptions.builder()
+    .nodes(n -> n.mode(SizeMode.GROW_ONLY))
+    .edgeLabels(e -> e.mode(SizeMode.GROW_ONLY))
+    .build();
+var xml = DrawioExporter.builder()
+    .nodeSize(120, 48)
+    .autoSize(sizing)
+    .build()
+    .toXml(diagram);
+```
+
+### Choose where text wraps
+
+Use `EXPLICIT` to store the computed line breaks in the exported text, or `DRAWIO` to
+preserve the input text and let the editor flow it into the estimated space. Set the mode
+on each target you enable. Select AWT measurement with `TextMeasurers.awt()` when
+`java.desktop` is available. The default approximation works without it.
+
+```java
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.TextMeasurers;
+import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
+import io.github.saqqqner.diagramkiln.config.TextWrapMode;
+
+var sizing = AutoSizeOptions.builder()
+    .nodes(n -> n.wrapMode(TextWrapMode.EXPLICIT))
+    .edgeLabels(e -> e.wrapMode(TextWrapMode.DRAWIO))
+    .measurer(TextMeasurers.awt())
+    .build();
+var exporter = DrawioExporter.builder().autoSize(sizing).build();
+```
+
+### Defaults and fitting limits
 
 The options builder starts empty. Enable at least one target. Each callback starts from fresh
 defaults and replaces the previous settings for that target. The defaults use `WRAP` with
@@ -439,24 +499,28 @@ defaults and replaces the previous settings for that target. The defaults use `W
 | Edge label | 1 × 1 | 200 | 4 |
 | Group header | 1 × configured header height (at least 1) | 360 | 8 |
 
-- `WRAP` fits text inside the outer width cap, allowing for padding and the shape outline.
+- `WRAP` uses an outer width cap that allows for padding and the shape outline.
   `maxWidth` must be at least `minWidth` and greater than twice the padding. Long tokens can
-  break between grapheme clusters. A single indivisible cluster such as a joined emoji can
-  exceed the cap. Dimensions round up to whole pixels.
+  break between grapheme clusters. The result can exceed the cap if the widest indivisible
+  cluster, padding and shape clearance require it. Dimensions use whole pixels. A rounded-up
+  minimum width can also exceed a fractional cap.
 - `FIT_CONTENT` keeps only input line breaks and fits the padded text. Minimum dimensions
   default to one pixel unless you set `minWidth` or `minHeight`.
 - `GROW_ONLY` adds the global leaf size and edge-label fallback as lower bounds to
   `FIT_CONTENT`. Both modes ignore `maxWidth`.
+
+Rounded rectangles, diamonds and ellipses fit the padded bounds of each measured line
+inside the modeled outline. Fitting samples candidate widths and line arrangements, so
+the result can trade width for height without guaranteeing the smallest possible area.
+A narrow cap can produce tall shapes, particularly diamonds and ellipses.
 
 Every mode respects the group's configured header height. The measured title sets a minimum
 group width. Children can widen the group without rewrapping the title. Empty titles keep
 the configured height, empty leaves keep their global size and empty edges get no label box.
 Whitespace counts as text. Explicit leaf and edge dimensions bypass measurement and wrapping.
 
-With `TextWrapMode.EXPLICIT`, extra breaks become LF characters in the exported text.
-`TextWrapMode.DRAWIO` estimates the same space but leaves the original text for editor reflow.
-Both preserve existing breaks and blank lines. Browser fonts and wrapping may differ from
-estimates, especially on edges. Review the rendered diagram for overflow and overlaps.
+Both wrap modes preserve existing breaks and blank lines. Added explicit breaks become
+LF characters in the exported text.
 
 ### Builder order and custom engines
 
@@ -484,17 +548,41 @@ line including spaces and a style with pixel font size and bold flag. Return `Te
 with finite nonnegative width and finite positive line height, even for empty lines.
 Use a thread-safe measurer when sharing the exporter across threads.
 
-Run [AutoSizeDiagram.java](../examples/AutoSizeDiagram.java) on Windows from a development
-checkout after building the JAR. The example writes UTF-8 XML and a sibling `.drawio.url`
+Run [AutoSizeDiagram.java](../examples/AutoSizeDiagram.java) from the root of a checkout that
+contains the sizing API. The example writes UTF-8 XML and a sibling `.drawio.url`
 containing the matching editor URL. The last command produces a second pair for comparison.
 
 ```powershell
+./mvnw.cmd package
 ./mvnw.cmd dependency:copy-dependencies "-DincludeScope=runtime"
 $cp = "target/diagram-kiln-1.2.0-SNAPSHOT.jar;target/dependency/*"
 javac --release 17 -encoding UTF-8 -cp $cp -d target/examples examples/AutoSizeDiagram.java
 java -cp "target/examples;$cp" AutoSizeDiagram target/auto-size.drawio
 java -cp "target/examples;$cp" AutoSizeDiagram target/reflow.drawio DRAWIO
 ```
+
+On Linux/macOS:
+
+```sh
+bash ./mvnw package
+bash ./mvnw dependency:copy-dependencies -DincludeScope=runtime
+cp_path="target/diagram-kiln-1.2.0-SNAPSHOT.jar:target/dependency/*"
+javac --release 17 -encoding UTF-8 -cp "$cp_path" -d target/examples examples/AutoSizeDiagram.java
+java -cp "target/examples:$cp_path" AutoSizeDiagram target/auto-size.drawio
+java -cp "target/examples:$cp_path" AutoSizeDiagram target/reflow.drawio DRAWIO
+```
+
+### Troubleshoot sizing
+
+- **A node or edge label keeps its old size.** Check for an explicit size and make sure
+  the target is enabled. A later builder call can replace or disable automatic sizing.
+- **A rounded node, diamond or ellipse is very tall.** Raise the width cap to give
+  each line more room, or choose `FIT_CONTENT` if you want to keep only the input breaks.
+- **Text overflows in the editor.** The browser's font metrics and wrapping can differ
+  from the estimate, especially on edges. Check the result in draw.io, try `EXPLICIT` for
+  consistent line breaks, or reserve more space with padding or minimum dimensions.
+- **AWT measurement is unavailable.** Use the default `TextMeasurers.approximate()` on
+  a Java runtime without `java.desktop`.
 
 ## Errors and limitations
 

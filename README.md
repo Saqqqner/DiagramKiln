@@ -260,10 +260,47 @@ This setting uses your pixel estimates. See the
 
 ## Automatic sizing (development 1.2.0)
 
-Use `DrawioExporter.builder().autoSize().build()` to fit leaf nodes, edge labels and group
-headers to their text before layout. Explicit node and edge sizes take precedence. See the
+From the root of a DiagramKiln checkout that contains `DrawioExporter.Builder.autoSize()`,
+install the snapshot locally with `./mvnw.cmd clean install` on Windows or
+`bash ./mvnw clean install` on Linux/macOS. Add it to your application's `pom.xml`:
+
+```xml
+<dependency>
+  <groupId>io.github.saqqqner</groupId>
+  <artifactId>diagram-kiln</artifactId>
+  <version>1.2.0-SNAPSHOT</version>
+</dependency>
+```
+
+Save and run this version of `OrderDiagram.java` with Java 17 or newer. It sizes leaf
+nodes, nonempty edge labels and group headers before layout.
+
+```java
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+
+public class OrderDiagram {
+  public static void main(String[] args) throws Exception {
+    var diagram = Diagrams.diagram("Order statuses")
+        .node("new", "New")
+        .node("paid", "Paid")
+        .node("shipped", "Shipped")
+        .edge("new", "paid", "Payment received")
+        .edge("paid", "shipped", "Dispatch")
+        .build();
+
+    String xml = DrawioExporter.builder().autoSize().build().toXml(diagram);
+    Files.writeString(Path.of("order.drawio"), xml, StandardCharsets.UTF_8);
+  }
+}
+```
+
+Open `order.drawio` in draw.io. For selective sizing and manual overrides, see the
 [sizing guide](docs/USER-GUIDE.md#automatic-sizing-120) and
-[runnable example](examples/AutoSizeDiagram.java) on `dev`.
+[runnable example](examples/AutoSizeDiagram.java).
 
 ## Examples and documentation
 
