@@ -1,27 +1,36 @@
 package io.github.saqqqner.diagramkiln;
 
+import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
 import io.github.saqqqner.diagramkiln.config.Direction;
 import io.github.saqqqner.diagramkiln.config.LayoutOptions;
+import io.github.saqqqner.diagramkiln.config.TargetSizeOptions;
 import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
+import io.github.saqqqner.diagramkiln.internal.sizing.DiagramSizer;
+import io.github.saqqqner.diagramkiln.internal.sizing.PreparedGeometryValidator;
 import io.github.saqqqner.diagramkiln.internal.validation.DiagramValidator;
 import io.github.saqqqner.diagramkiln.internal.xml.DrawioXmlWriter;
 import io.github.saqqqner.diagramkiln.layout.ElkLayout;
 import io.github.saqqqner.diagramkiln.layout.LayoutEngine;
+import java.util.List;
 
 /**
  * Converts Java diagram data to editable draw.io XML or a compressed #R URL fragment. Inputs are
  * validated and snapshotted for each export; callers must not mutate DTOs during capture. Reusable
- * with the default ELK adapter. A custom LayoutEngine owns its thread-safety contract.
+ * with the default ELK adapter. Custom layout engines and text measurers must support concurrent
+ * use if the exporter is shared across threads. Automatic sizing is disabled by default.
  */
 public final class DrawioExporter {
   private final LayoutEngine layout;
   private final LayoutOptions options;
   private final EdgeLabelSize edgeLabelSize;
+  private final AutoSizeOptions sizing;
 
-  private DrawioExporter(LayoutEngine layout, LayoutOptions options, EdgeLabelSize edgeLabelSize) {
+  private DrawioExporter(LayoutEngine layout, LayoutOptions options, EdgeLabelSize edgeLabelSize,
+      AutoSizeOptions sizing) {
     this.layout = layout;
     this.options = options;
     this.edgeLabelSize = edgeLabelSize;
+    this.sizing = sizing;
   }
 
   /**
@@ -51,12 +60,22 @@ public final class DrawioExporter {
    */
   public String toXml(DiagramData diagram) {
     var snapshot = DiagramValidator.snapshot(diagram);
+    var prepared = sizing == null
+        ? null
+        : DiagramSizer.prepare(snapshot, options, sizing, edgeLabelSize, PreparedGroup::new);
+    var data = prepared == null ? snapshot : prepared.data();
     if (edgeLabelSize != null) {
-      var result = layout.layoutWithEdgeLabels(snapshot, options, edgeLabelSize);
-      return new DrawioXmlWriter().write(snapshot, result);
+      var result = layout.layoutWithEdgeLabels(data, options, edgeLabelSize);
+      if (prepared != null && result != null) {
+        PreparedGeometryValidator.validate(prepared, result.geometry(), result.labels());
+      }
+      return new DrawioXmlWriter().write(data, result);
     }
-    var result = layout.layout(snapshot, options);
-    return new DrawioXmlWriter().write(snapshot, result);
+    var result = layout.layout(data, options);
+    if (prepared != null && result != null) {
+      PreparedGeometryValidator.validate(prepared, result, List.of());
+    }
+    return new DrawioXmlWriter().write(data, result);
   }
 
   /**
@@ -105,6 +124,7 @@ public final class DrawioExporter {
     private LayoutEngine layout = new ElkLayout();
     private LayoutOptions.Builder options = LayoutOptions.builder();
     private EdgeLabelSize edgeLabelSize;
+    private AutoSizeOptions sizing;
 
     private Builder() {
     }
@@ -122,9 +142,52 @@ public final class DrawioExporter {
     }
 
     /**
-     * Enables explicit-size edge-label placement. Per-edge dimensions override this fallback.
-     * Existing custom engines must implement the labeled operation. Sizes reserve space; they do
-     * not measure text or guarantee automatic word wrapping.
+     * Enables automatic sizing of leaf nodes, edge labels and group headers using approximate
+     * measurement and explicit line breaks. See {@link #autoSize(AutoSizeOptions)} for precedence.
+     *
+     * @return this builder
+     */
+    public Builder autoSize() {
+      return autoSize(AutoSizeOptions.builder().nodes(n -> {
+      }).edgeLabels(e -> {
+      }).groupHeaders(g -> {
+      }).build());
+    }
+
+    /**
+     * Replaces all automatic sizing targets. Explicitly sized leaves and edges retain their text
+     * and dimensions. Automatic edge sizing enables label placement with the active manual fallback
+     * or 120 by 24 pixels. Omitting that target restores the manual placement setting. Custom
+     * engines must preserve measured leaf and label sizes and honor group header minimums.
+     *
+     * @param sizing
+     *          immutable target settings and text measurer
+     * @return this builder
+     * @throws IllegalArgumentException
+     *           if sizing is null
+     */
+    public Builder autoSize(AutoSizeOptions sizing) {
+      if (sizing == null)
+        throw new IllegalArgumentException("automatic sizing options must not be null");
+      this.sizing = sizing;
+      return this;
+    }
+
+    /**
+     * Clears all automatic sizing targets, retaining the manual edge-label placement setting.
+     *
+     * @return this builder
+     */
+    public Builder withoutAutoSize() {
+      sizing = null;
+      return this;
+    }
+
+    /**
+     * Enables explicit-size edge-label placement and disables automatic edge sizing only. Per-edge
+     * dimensions override this fallback. Existing custom engines must implement the labeled
+     * operation. Sizes reserve space; they do not measure text or guarantee automatic word
+     * wrapping.
      *
      * @param fallbackSize
      *          non-null reserved dimensions for labels without an explicit size
@@ -136,18 +199,38 @@ public final class DrawioExporter {
       if (fallbackSize == null)
         throw new IllegalArgumentException("edge label fallback size must not be null");
       edgeLabelSize = fallbackSize;
+      disableAutomaticEdges();
       return this;
     }
 
     /**
-     * Disables label-aware placement, restoring the default operation. The last call to this method
-     * or edgeLabels wins; other builder settings do not reset this choice.
+     * Clears manual and automatic edge-label placement, retaining leaf and header sizing. A later
+     * automatic edge target enables placement again.
      *
      * @return this builder
      */
     public Builder withoutEdgeLabels() {
       edgeLabelSize = null;
+      disableAutomaticEdges();
       return this;
+    }
+
+    private void disableAutomaticEdges() {
+      if (sizing == null || sizing.edgeLabels().isEmpty())
+        return;
+      if (sizing.nodes().isEmpty() && sizing.groupHeaders().isEmpty()) {
+        sizing = null;
+        return;
+      }
+      var remaining = AutoSizeOptions.builder().measurer(sizing.measurer());
+      sizing.nodes().ifPresent(n -> remaining.nodes(target -> copy(n, target)));
+      sizing.groupHeaders().ifPresent(g -> remaining.groupHeaders(target -> copy(g, target)));
+      sizing = remaining.build();
+    }
+
+    private void copy(TargetSizeOptions source, TargetSizeOptions.Builder target) {
+      target.mode(source.mode()).wrapMode(source.wrapMode()).minWidth(source.minWidth())
+          .minHeight(source.minHeight()).maxWidth(source.maxWidth()).padding(source.padding());
     }
 
     /**
@@ -209,7 +292,11 @@ public final class DrawioExporter {
     public DrawioExporter build() {
       if (layout == null)
         throw new IllegalArgumentException("layout engine must not be null");
-      return new DrawioExporter(layout, options.build(), edgeLabelSize);
+      var fallback = edgeLabelSize;
+      if (fallback == null && sizing != null && sizing.edgeLabels().isPresent()) {
+        fallback = new EdgeLabelSize(120, 24);
+      }
+      return new DrawioExporter(layout, options.build(), fallback, sizing);
     }
   }
 }

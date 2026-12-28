@@ -247,7 +247,7 @@ argument: `node(id, label, style, width, height, nodeLayout)`.
 
 Use `.node(id, label, width, height)` or `.node(id, label, style, width, height)` to set
 an explicit size for one leaf. Both dimensions are finite positive pixels. The full pair
-replaces the global size from `LayoutOptions`; ordinary leaves keep the global fallback.
+replaces the global size from `LayoutOptions`. Ordinary leaves use the global fallback by default.
 
 Application DTOs can opt in without changing existing interfaces or record constructors:
 
@@ -264,7 +264,7 @@ style. Snapshots preserve the immutable size, including nested and repeated capt
 A null size from a custom DTO is rejected before layout with its node ID in the error.
 
 Groups grow around their contents; a group implementing `SizedDiagramNode` is rejected.
-Empty groups retain their existing global-size behavior. The bundled ELK adapter preserves
+Empty groups start at the global size and can grow to fit a measured title. ELK preserves
 explicit leaf dimensions for every shape and direction. A custom `LayoutEngine` can inspect
 the capability and choose its own valid final bounds: exported geometry remains authoritative.
 No post-layout resizing is performed, so routed connections retain their attachment points.
@@ -384,9 +384,9 @@ A missing size is invalid even when placement is disabled or the label is empty.
 use the required exporter fallback. The five-argument DSL overload avoids ambiguity with the
 existing four-argument style overload.
 
-The last `edgeLabels(size)` or `withoutEdgeLabels()` call wins. Setting the engine, direction,
-node size or layout options does not reset this choice. Already-built exporters retain their
-settings independently of subsequent builder changes.
+For manual placement, the last `edgeLabels(size)` or `withoutEdgeLabels()` call wins.
+Setting the engine, direction, node size or layout options does not reset this choice.
+Already-built exporters retain their settings independently of subsequent builder changes.
 
 Custom engines can override `LayoutEngine.layoutWithEdgeLabels(diagram, options, fallbackSize)`.
 The result is `LabeledLayoutResult`, containing the existing `LayoutResult` and one
@@ -411,6 +411,179 @@ java -cp "target/examples;target/diagram-kiln-1.2.0-SNAPSHOT.jar;target/dependen
 
 Use `:` instead of `;` on Linux/macOS. The example writes matching UTF-8 XML and a `.url` file.
 
+## Automatic sizing (1.2.0)
+
+In a checkout that includes the sizing API, enable measurement before layout with
+`DrawioExporter.builder().autoSize().build()`. This fits leaf nodes, nonempty edge labels and
+group titles while keeping text editable on the original cells. Existing exports skip measurement.
+The [README quick start](../README.md#automatic-sizing-development-120) shows how to install the
+snapshot and export a complete diagram.
+
+### Select targets
+
+Use the following options to size leaf nodes and group headers. Omit `edgeLabels(...)`
+to keep edge labels under the manual placement settings.
+
+```java
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
+import io.github.saqqqner.diagramkiln.config.SizeMode;
+
+var sizing = AutoSizeOptions.builder()
+    .nodes(n -> n.mode(SizeMode.WRAP).minWidth(120).maxWidth(320).padding(12))
+    .groupHeaders(g -> g.maxWidth(240))
+    .build();
+var custom = DrawioExporter.builder().autoSize(sizing).build();
+```
+
+### Mix automatic and manual dimensions
+
+Use `GROW_ONLY` to keep the global node size as a floor. A node with explicit dimensions
+keeps that size and bypasses wrapping. Explicit edge-label dimensions likewise take
+precedence when automatic edge-label sizing is enabled.
+
+```java
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
+import io.github.saqqqner.diagramkiln.config.SizeMode;
+import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
+import io.github.saqqqner.diagramkiln.style.EdgeStyle;
+
+var diagram = Diagrams.diagram("Order review")
+    .node("review", "Review payment and shipping details")
+    .node("done", "Done", 90, 40)
+    .edge("review", "done", "Approved", EdgeStyle.defaults(), new EdgeLabelSize(100, 24))
+    .build();
+var sizing = AutoSizeOptions.builder()
+    .nodes(n -> n.mode(SizeMode.GROW_ONLY))
+    .edgeLabels(e -> e.mode(SizeMode.GROW_ONLY))
+    .build();
+var xml = DrawioExporter.builder()
+    .nodeSize(120, 48)
+    .autoSize(sizing)
+    .build()
+    .toXml(diagram);
+```
+
+### Choose where text wraps
+
+Use `EXPLICIT` to store the computed line breaks in the exported text, or `DRAWIO` to
+preserve the input text and let the editor flow it into the estimated space. You can set the
+wrap mode separately for each target. Select AWT measurement with `TextMeasurers.awt()` when
+`java.desktop` is available. The default approximation works without it.
+
+```java
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.TextMeasurers;
+import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
+import io.github.saqqqner.diagramkiln.config.TextWrapMode;
+
+var sizing = AutoSizeOptions.builder()
+    .nodes(n -> n.wrapMode(TextWrapMode.EXPLICIT))
+    .edgeLabels(e -> e.wrapMode(TextWrapMode.DRAWIO))
+    .measurer(TextMeasurers.awt())
+    .build();
+var exporter = DrawioExporter.builder().autoSize(sizing).build();
+```
+
+### Defaults and fitting limits
+
+The options builder starts empty. Enable at least one target. Each callback starts from fresh
+defaults and replaces the previous settings for that target. The defaults use `WRAP` with
+`EXPLICIT` line breaks and these values in pixels.
+
+| Target | Minimum width × height | Maximum width | Padding per side |
+| --- | --- | --- | --- |
+| Leaf | 80 × 40 | 320 | 12 |
+| Edge label | 1 × 1 | 200 | 4 |
+| Group header | 1 × configured header height (at least 1) | 360 | 8 |
+
+- `WRAP` uses an outer width cap that allows for padding and the shape outline.
+  `maxWidth` must be at least `minWidth` and greater than twice the padding. Long tokens can
+  break between grapheme clusters. The result can exceed the cap if the widest indivisible
+  cluster, padding and shape clearance require it. Dimensions use whole pixels. A rounded-up
+  minimum width can also exceed a fractional cap.
+- `FIT_CONTENT` keeps only input line breaks and fits the padded text. Minimum dimensions
+  default to one pixel unless you set `minWidth` or `minHeight`.
+- `GROW_ONLY` adds the global leaf size and edge-label fallback as lower bounds to
+  `FIT_CONTENT`. Both modes ignore `maxWidth`.
+
+Rounded rectangles, diamonds and ellipses fit the padded bounds of each measured line
+inside the modeled outline. Fitting samples candidate widths and line arrangements, so
+the result can trade width for height without guaranteeing the smallest possible area.
+A narrow cap can produce tall shapes, particularly diamonds and ellipses.
+
+Every mode respects the group's configured header height. The measured title sets a minimum
+group width. Children can widen the group without rewrapping the title. Empty titles keep
+the configured height, empty leaves keep their global size and empty edges get no label box.
+Whitespace counts as text. Explicit leaf and edge dimensions bypass measurement and wrapping.
+
+Both wrap modes preserve existing breaks and blank lines. Added explicit breaks become
+LF characters in the exported text.
+
+### Builder order and custom engines
+
+`autoSize(options)` replaces all automatic targets. Omitting edge labels restores the manual
+placement setting. `withoutAutoSize()` restores manual behavior for all targets.
+`edgeLabels(size)` and `withoutEdgeLabels()` override automatic edge sizing only. A later
+automatic edge target enables placement again with the active manual fallback or 120 × 24.
+
+Custom engines receive an immutable prepared diagram. Preserve measured dimensions from
+`SizedDiagramNode.size()` and `SizedDiagramEdge.labelSize()`, respect
+`GroupHeaderLayout.minimumWidth()` and allow for the effective `groupStyle().headerHeight()`.
+The exporter checks geometry before writing XML. Explicitly sized elements retain the
+custom engine's usual freedom to resize. Automatic edge labels require
+`layoutWithEdgeLabels`. For a layout lambda, enable only nodes or headers and keep edge
+placement disabled.
+
+### Measurement and example
+
+`TextMeasurers.approximate()` works without installed fonts or `java.desktop`. It estimates
+space at 0.33 em, narrow characters at 0.30 em, ordinary characters at 0.60 em, wide characters
+at 0.90 em and CJK or emoji at 1 em. Bold scales width by 1.08. Line height is 1.25 em.
+`TextMeasurers.awt()` requires a working `java.desktop` module, supports headless use and
+depends on the platform's logical SansSerif font. A custom `TextMeasurer` receives a single
+line including spaces and a style with pixel font size and bold flag. Return `TextMetrics`
+with finite nonnegative width and finite positive line height, even for empty lines.
+Use a thread-safe measurer when sharing the exporter across threads.
+
+Run [AutoSizeDiagram.java](../examples/AutoSizeDiagram.java) from the root of a checkout that
+contains the sizing API. The example writes UTF-8 XML and a sibling `.drawio.url`
+containing the matching editor URL. The last command produces a second pair for comparison.
+
+```powershell
+./mvnw.cmd package
+./mvnw.cmd dependency:copy-dependencies "-DincludeScope=runtime"
+$cp = "target/diagram-kiln-1.2.0-SNAPSHOT.jar;target/dependency/*"
+javac --release 17 -encoding UTF-8 -cp $cp -d target/examples examples/AutoSizeDiagram.java
+java -cp "target/examples;$cp" AutoSizeDiagram target/auto-size.drawio
+java -cp "target/examples;$cp" AutoSizeDiagram target/reflow.drawio DRAWIO
+```
+
+On Linux/macOS:
+
+```sh
+bash ./mvnw package
+bash ./mvnw dependency:copy-dependencies -DincludeScope=runtime
+cp_path="target/diagram-kiln-1.2.0-SNAPSHOT.jar:target/dependency/*"
+javac --release 17 -encoding UTF-8 -cp "$cp_path" -d target/examples examples/AutoSizeDiagram.java
+java -cp "target/examples:$cp_path" AutoSizeDiagram target/auto-size.drawio
+java -cp "target/examples:$cp_path" AutoSizeDiagram target/reflow.drawio DRAWIO
+```
+
+### Troubleshoot sizing
+
+- **A node or edge label keeps its old size.** Check for an explicit size and make sure
+  the target is enabled. A later builder call can replace or disable automatic sizing.
+- **A rounded node, diamond or ellipse is very tall.** Raise the width cap to give
+  each line more room, or choose `FIT_CONTENT` if you want to keep only the input breaks.
+- **Text overflows in the editor.** The browser's font metrics and wrapping can differ
+  from the estimate, especially on edges. Check the result in draw.io, try `EXPLICIT` for
+  consistent line breaks, or reserve more space with padding or minimum dimensions.
+- **AWT measurement is unavailable.** Use the default `TextMeasurers.approximate()` on
+  a Java runtime without `java.desktop`.
+
 ## Errors and limitations
 
 IllegalArgumentException covers null required values, blank/duplicate ids, unknown endpoints,
@@ -421,8 +594,8 @@ Custom layout engines may propagate their own exceptions; the exporter does not 
 arbitrary engine failures. XML infrastructure failures are wrapped in IllegalStateException.
 
 Each export contains one page. Labels are escaped plain text, without HTML interpretation.
-Leaf bounds are fixed; increase the individual size or global nodeSize for longer text or larger
-fonts. Automatic text measurement and global collision elimination are not implemented. Practical
+By default, increase individual sizes or the global node size for longer text or larger fonts.
+Even with automatic sizing, layout cannot guarantee that all overlaps are eliminated. Practical
 nesting depth is limited by JVM resources. The default exporter is reusable; custom layout
 engines own their thread-safety contract.
 

@@ -5,6 +5,18 @@ name `io.github.saqqqner.diagramkiln`. Java 17+ is required. The release line is
 development is 1.2.0-SNAPSHOT. Tags are numeric versions without a prefix.
 The technical `DrawioExporter` API and `.drawio` format remain unchanged in purpose.
 
+## Maintain the changelog
+
+Keep [CHANGELOG.md](../CHANGELOG.md) as the single source of version history.
+Add user-facing changes to the unreleased section as they land. Group related entries under
+Added, Changed, Fixed or Compatibility and include migration steps for breaking changes.
+
+Before tagging, check the entries against the changes since the previous tag. Replace the
+unreleased heading with `## X.Y.Z — YYYY-MM-DD` using the POM version and release date.
+Update the latest tagged version in the introduction and README. Use that version's section
+as the GitHub Release description. When development resumes, start a new unreleased section
+above the published entries with the next snapshot version.
+
 ## Build and artifacts
 
 Use `./mvnw.cmd clean verify` on Windows or `bash ./mvnw clean verify` on Linux/macOS.

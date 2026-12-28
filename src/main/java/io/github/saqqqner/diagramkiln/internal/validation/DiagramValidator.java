@@ -4,6 +4,7 @@ import io.github.saqqqner.diagramkiln.DiagramData;
 import io.github.saqqqner.diagramkiln.DiagramEdge;
 import io.github.saqqqner.diagramkiln.DiagramGroup;
 import io.github.saqqqner.diagramkiln.DiagramNode;
+import io.github.saqqqner.diagramkiln.GroupHeaderLayout;
 import io.github.saqqqner.diagramkiln.SizedDiagramNode;
 import io.github.saqqqner.diagramkiln.SizedDiagramEdge;
 import io.github.saqqqner.diagramkiln.dto.SizedEdge;
@@ -69,7 +70,11 @@ public final class DiagramValidator {
         var nested = capture(group.diagram(), active);
         var style = group.groupStyle();
         requireStyle(style, "group " + id);
-        nodes.add(new DefaultGroup(id, text(group.label(), "group.label"), nested, style));
+        String label = text(group.label(), "group.label");
+        // Only the sealed library implementation already owns immutable prepared children.
+        nodes.add(group instanceof GroupHeaderLayout
+            ? group
+            : new DefaultGroup(id, label, nested, style));
       }
       else {
         var style = node.style();

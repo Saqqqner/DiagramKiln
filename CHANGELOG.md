@@ -1,20 +1,40 @@
 # Changelog
 
+The latest tagged release is **1.1.0**. The unreleased section describes changes in development.
+
 ## Unreleased — 1.2.0-SNAPSHOT
 
-- Opt-in edge-label-aware layout with fallback or per-edge box sizes, validated label geometry,
-  and editable draw.io offsets. Existing export behavior remains the default.
-- Preserve fractional label positions using native absolute draw.io offsets; verify linkage of
-  previously compiled custom layout engines and lambdas.
-- Additive labeled layout SPI for custom engines, with explicit failure when unsupported.
-- Propagate the existing pinned Guava runtime version to packaged consumers.
-- Runnable custom-layout and edge-label examples; clarified capture, coordinate and font-unit
-  contracts in the user guide.
+### Added
+
+- Enable `DrawioExporter.builder().autoSize()` to size nodes, edge labels and group headers
+  from their text. Existing exports keep their previous behavior. Explicit sizes take priority.
+- Configure each target separately with `FIT_CONTENT`, `GROW_ONLY` or `WRAP`. Choose explicit
+  line breaks or preserve the original text for draw.io to wrap. The sizing algorithm accounts
+  for rounded corners, ellipses and diamonds.
+- Use the default font-independent estimates, optional AWT measurement or a custom
+  `TextMeasurer`. See the [sizing guide](docs/USER-GUIDE.md#automatic-sizing-120) and
+  [runnable example](examples/AutoSizeDiagram.java).
+- Reserve space for editable edge labels using a fallback size or individual dimensions.
+  Custom layout engines can implement `layoutWithEdgeLabels` to return label bounds.
+- Added [custom layout](examples/CustomLayoutDiagram.java) and
+  [edge label](examples/EdgeLabelDiagram.java) examples. The guide explains when inputs
+  are captured, which coordinates to return and how font sizes are interpreted.
+
+### Fixed
+
+- Preserve fractional label positions using native absolute draw.io offsets.
+- Pass the pinned Guava runtime version to consumers of the packaged library.
+
+### Compatibility
+
+- Existing compiled layout engines and lambdas continue to work with label placement disabled.
+  Enabling it requires an engine that supports label placement. The exporter validates label
+  geometry and reports unsupported engines explicitly.
 
 ## 1.1.0 — 2026-10-20
 
-- Maven groupId changed to io.github.saqqqner; Java packages and automatic module name remain
-  io.github.saqqqner.diagramkiln. Existing 1.0.x release coordinates remain historical.
+- Maven coordinates are `io.github.saqqqner:diagram-kiln:1.1.0`. Java packages and the automatic
+  module name remain `io.github.saqqqner.diagramkiln`.
 - Opt-in Central Portal publishing profile with signing and local-only bundle generation by default.
 - Internal implementation organized into XML, validation and geometry packages.
 - Optional feedback-edge routing in the layout DSL for backward transitions.
