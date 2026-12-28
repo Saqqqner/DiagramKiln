@@ -257,9 +257,18 @@ The completed result is immutable. Calling its accessors does not run layout aga
 
 Use `Diagrams.document()` to assemble existing diagrams as ordered tabs in one editable file.
 Register each tab with a stable page ID and a title, then export the built document with
-`DrawioExporter.exportDocument(document)` to get XML and a URL fragment for all pages.
+`DrawioExporter.create().exportDocument(document)` to get XML and a URL fragment for all pages.
 See the [multi-page guide](docs/USER-GUIDE.md#multi-page-documents-120) and
 [runnable example](examples/MultiPageDiagram.java).
+
+## Apply a reusable theme (development 1.2.0)
+
+Select a preset with `DrawioExporter.builder().theme(Themes.MODERN).build()` and reuse the
+same diagram with different exporters. Elements with omitted styles inherit the theme.
+Use `buildOverrides()` with the matching DSL method, such as `nodeWithOverrides`, to set
+individual properties while inheriting the rest. The theme applies to every tab in a document.
+See the [theme guide](docs/USER-GUIDE.md#themes-and-property-overrides-120) and
+[runnable example](examples/ThemeDiagram.java).
 
 ## Edge-label placement (development 1.2.0)
 

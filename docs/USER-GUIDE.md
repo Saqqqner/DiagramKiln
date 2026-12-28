@@ -187,7 +187,99 @@ and nonnegative.
 Shapes: `RECTANGLE`, `ELLIPSE`, `DIAMOND`. Arrowheads: `NONE`, `CLASSIC`, `BLOCK`, `OPEN`, `DIAMOND`.
 Colors use `#RRGGBB`; fill and stroke also accept `none`. Dimensions are in pixels and font sizes
 are in pixels. Stroke widths and font sizes must be finite and positive; `headerHeight=0` is valid.
-DSL calls without an explicit style use defaults().
+
+## Themes and property overrides (1.2.0)
+
+Set a theme on the exporter to reuse the same diagram with different appearances. This order
+workflow keeps its bold diamond and dashed retry connection across themes.
+
+```java
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.style.DiagramTheme;
+import io.github.saqqqner.diagramkiln.style.EdgeStyle;
+import io.github.saqqqner.diagramkiln.style.NodeShape;
+import io.github.saqqqner.diagramkiln.style.NodeStyle;
+import io.github.saqqqner.diagramkiln.style.Themes;
+
+var decision = NodeStyle.builder().shape(NodeShape.DIAMOND).bold(true).buildOverrides();
+var retry = EdgeStyle.builder().dashed(true).buildOverrides();
+var flow = Diagrams.diagram("Order")
+    .node("start", "New")
+    .nodeWithOverrides("check", "Paid?", decision)
+    .edge("start", "check", "Check payment")
+    .edgeWithOverrides("check", "start", "Retry", retry)
+    .build();
+
+var exporter = DrawioExporter.builder().theme(Themes.MODERN).autoSize().build();
+String xml = exporter.toXml(flow);
+```
+
+`Themes` provides `DEFAULT`, `MINIMAL`, `MODERN`, `PASTEL`, `DARK` and `MONOCHROME`.
+`DEFAULT` is used when you omit `theme(...)`. Use it to reset the appearance on a builder.
+Themes cover node styles, group titles and borders, and edge and edge-label styles. Every
+element uses its own theme category, including children of groups. A document uses the same
+theme on every tab. The theme leaves the draw.io canvas under the editor's control. `DARK`
+uses dark shapes with light text, and its edge-label text assumes a light canvas.
+
+### Style precedence
+
+| Input | Effective style |
+| --- | --- |
+| DSL call with omitted style | Inherit the whole theme category. |
+| DSL call with a complete style | Use the supplied complete style, including an explicit `defaults()`. |
+| DSL or DTO with property overrides | Apply only the specified properties over the theme category. |
+| Legacy DTO whose complete style equals the library default | Inherit the whole theme category. |
+| Legacy DTO with any other complete style | Use the supplied complete style. |
+
+For example, `new DefaultNode("api", "API")` and
+`new DefaultNode("api", "API", NodeStyle.defaults())` store identical values. To pin every
+library default in an application DTO, implement `NodeWithOverrides` and return
+`NodeStyleOverrides.all(NodeStyle.defaults())` from `nodeOverrides()`. The equivalent
+capabilities for groups and connections are `GroupWithOverrides` and `EdgeWithOverrides`.
+
+### Switch a complete style to property overrides
+
+Use `build()` with `node(...)` to supply all node properties. To set only rounding, switch
+to `buildOverrides()` and `nodeWithOverrides(...)`. An explicit `false` still counts as a
+selection, so the node keeps its square corners under `MODERN` and `PASTEL`.
+
+```java
+var complete = Diagrams.diagram("Complete style")
+    .node("api", "API", NodeStyle.builder().rounded(false).build())
+    .build();
+var selective = Diagrams.diagram("Selected properties")
+    .nodeWithOverrides("api", "API", NodeStyle.builder().rounded(false).buildOverrides())
+    .build();
+```
+
+The corresponding DSL methods are `groupWithOverrides(...)` and `edgeWithOverrides(...)`.
+Keep any explicit node dimensions, leaf constraints, or edge-label dimensions when you change
+the call. The exporter resolves theme styles before measuring text during automatic sizing.
+
+### Build a custom theme
+
+`DiagramTheme.builder()` starts from the library defaults. The `node`, `group` and `edge`
+setters each replace one whole category. Use `applyTo` to change selected properties of an
+existing style before supplying it to the builder.
+
+```java
+var custom = DiagramTheme.builder()
+    .node(NodeStyle.builder().fontSize(16).buildOverrides().applyTo(Themes.MODERN.node()))
+    .group(Themes.MODERN.group())
+    .edge(Themes.MODERN.edge())
+    .build();
+var document = Diagrams.document()
+    .page("overview", "Overview", selective)
+    .page("orders", "Orders", flow)
+    .build();
+var result = DrawioExporter.builder().autoSize().theme(custom).build().exportDocument(document);
+```
+
+Follow the [repository example commands](#run-the-repository-examples) with the snapshot JAR
+and [ThemeDiagram.java](../examples/ThemeDiagram.java). Run `ThemeDiagram` with a directory
+as its first argument. It writes one editable two-tab `.drawio` file for each preset, using
+the preset names as filenames. The default destination is `target/themes`.
 
 ## Layout DSL
 

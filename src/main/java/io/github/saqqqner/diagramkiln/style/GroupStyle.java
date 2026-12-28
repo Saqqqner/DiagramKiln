@@ -208,7 +208,7 @@ public record GroupStyle(String fillColor, String strokeColor, double strokeWidt
      *
      * @return the immutable group style overrides
      * @throws IllegalArgumentException
-     *           if a color, size or enum value is invalid
+     *           if a color or size is invalid
      */
     public GroupStyleOverrides buildOverrides() {
       return new GroupStyleOverrides(build(), selectedFields);
