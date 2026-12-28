@@ -469,8 +469,8 @@ var xml = DrawioExporter.builder()
 ### Choose where text wraps
 
 Use `EXPLICIT` to store the computed line breaks in the exported text, or `DRAWIO` to
-preserve the input text and let the editor flow it into the estimated space. Set the mode
-on each target you enable. Select AWT measurement with `TextMeasurers.awt()` when
+preserve the input text and let the editor flow it into the estimated space. You can set the
+wrap mode separately for each target. Select AWT measurement with `TextMeasurers.awt()` when
 `java.desktop` is available. The default approximation works without it.
 
 ```java
