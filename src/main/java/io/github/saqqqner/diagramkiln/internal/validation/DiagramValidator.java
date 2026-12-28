@@ -124,7 +124,18 @@ public final class DiagramValidator {
       throw new IllegalArgumentException(context + " style must not be null");
   }
 
-  private static String id(String value, String field) {
+  /**
+   * Validates nonblank XML 1.0 text without changing its spelling or whitespace.
+   *
+   * @param value
+   *          text to validate
+   * @param field
+   *          field description for validation errors
+   * @return the supplied text
+   * @throws IllegalArgumentException
+   *           if the text is null, blank or contains a character forbidden in XML 1.0
+   */
+  public static String id(String value, String field) {
     text(value, field);
     if (value.isBlank())
       throw new IllegalArgumentException(field + " must not be blank");

@@ -40,6 +40,15 @@ public final class Diagrams {
   }
 
   /**
+   * Starts an ordered draw.io document. Page graphs are captured when the document is built.
+   *
+   * @return a new single-threaded document builder
+   */
+  public static DrawioDocument.Builder document() {
+    return new DrawioDocument.Builder();
+  }
+
+  /**
    * Mutable DSL builder. Completed diagrams are independent immutable snapshots.
    */
   public static final class Builder {
