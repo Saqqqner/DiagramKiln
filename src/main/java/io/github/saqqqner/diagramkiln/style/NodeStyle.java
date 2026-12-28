@@ -1,5 +1,7 @@
 package io.github.saqqqner.diagramkiln.style;
 
+import java.util.EnumSet;
+
 /**
  * Immutable, validated node appearance. Values do not resize text automatically.
  *
@@ -109,9 +111,12 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
   }
 
   /**
-   * Mutable appearance builder. Completed styles are independent of later changes.
+   * Mutable appearance builder. Completed styles and overrides are independent of later changes.
    */
   public static final class Builder {
+    private final EnumSet<NodeStyleOverrides.Field> selectedFields = EnumSet
+        .noneOf(NodeStyleOverrides.Field.class);
+
     private NodeShape shape = NodeShape.RECTANGLE;
     private boolean rounded = false;
     private String fillColor = "#FFFFFF";
@@ -135,6 +140,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder shape(NodeShape value) {
       shape = value;
+      selectedFields.add(NodeStyleOverrides.Field.SHAPE);
       return this;
     }
 
@@ -147,6 +153,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder rounded(boolean value) {
       rounded = value;
+      selectedFields.add(NodeStyleOverrides.Field.ROUNDED);
       return this;
     }
 
@@ -159,6 +166,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder arcSize(double value) {
       arcSize = value;
+      selectedFields.add(NodeStyleOverrides.Field.ARC_SIZE);
       return this;
     }
 
@@ -171,6 +179,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder fillColor(String value) {
       fillColor = value;
+      selectedFields.add(NodeStyleOverrides.Field.FILL_COLOR);
       return this;
     }
 
@@ -183,6 +192,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder strokeColor(String value) {
       strokeColor = value;
+      selectedFields.add(NodeStyleOverrides.Field.STROKE_COLOR);
       return this;
     }
 
@@ -195,6 +205,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder strokeWidth(double value) {
       strokeWidth = value;
+      selectedFields.add(NodeStyleOverrides.Field.STROKE_WIDTH);
       return this;
     }
 
@@ -207,6 +218,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder dashed(boolean value) {
       dashed = value;
+      selectedFields.add(NodeStyleOverrides.Field.DASHED);
       return this;
     }
 
@@ -219,6 +231,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder fontColor(String value) {
       fontColor = value;
+      selectedFields.add(NodeStyleOverrides.Field.FONT_COLOR);
       return this;
     }
 
@@ -231,6 +244,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder fontSize(double value) {
       fontSize = value;
+      selectedFields.add(NodeStyleOverrides.Field.FONT_SIZE);
       return this;
     }
 
@@ -243,6 +257,7 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
      */
     public Builder bold(boolean value) {
       bold = value;
+      selectedFields.add(NodeStyleOverrides.Field.BOLD);
       return this;
     }
 
@@ -256,6 +271,18 @@ public record NodeStyle(NodeShape shape, boolean rounded, String fillColor, Stri
     public NodeStyle build() {
       return new NodeStyle(shape, rounded, fillColor, strokeColor, strokeWidth, dashed, fontColor,
           fontSize, bold, arcSize);
+    }
+
+    /**
+     * Captures the current values of properties explicitly set on this builder. Properties with no
+     * setter call inherit from the base style.
+     *
+     * @return the immutable node style overrides
+     * @throws IllegalArgumentException
+     *           if a color, size or enum value is invalid
+     */
+    public NodeStyleOverrides buildOverrides() {
+      return new NodeStyleOverrides(build(), selectedFields);
     }
   }
 }

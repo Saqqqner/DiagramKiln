@@ -1,5 +1,7 @@
 package io.github.saqqqner.diagramkiln.style;
 
+import java.util.EnumSet;
+
 /**
  * Immutable, validated edge appearance. Values do not resize text automatically.
  *
@@ -120,9 +122,12 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
   }
 
   /**
-   * Mutable appearance builder. Completed styles are independent of later changes.
+   * Mutable appearance builder. Completed styles and overrides are independent of later changes.
    */
   public static final class Builder {
+    private final EnumSet<EdgeStyleOverrides.Field> selectedFields = EnumSet
+        .noneOf(EdgeStyleOverrides.Field.class);
+
     private String strokeColor = "#000000";
     private double strokeWidth = 1;
     private boolean dashed = false;
@@ -149,6 +154,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder strokeColor(String value) {
       strokeColor = value;
+      selectedFields.add(EdgeStyleOverrides.Field.STROKE_COLOR);
       return this;
     }
 
@@ -161,6 +167,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder strokeWidth(double value) {
       strokeWidth = value;
+      selectedFields.add(EdgeStyleOverrides.Field.STROKE_WIDTH);
       return this;
     }
 
@@ -173,6 +180,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder dashed(boolean value) {
       dashed = value;
+      selectedFields.add(EdgeStyleOverrides.Field.DASHED);
       return this;
     }
 
@@ -185,6 +193,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder fontColor(String value) {
       fontColor = value;
+      selectedFields.add(EdgeStyleOverrides.Field.FONT_COLOR);
       return this;
     }
 
@@ -197,6 +206,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder fontSize(double value) {
       fontSize = value;
+      selectedFields.add(EdgeStyleOverrides.Field.FONT_SIZE);
       return this;
     }
 
@@ -209,6 +219,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder bold(boolean value) {
       bold = value;
+      selectedFields.add(EdgeStyleOverrides.Field.BOLD);
       return this;
     }
 
@@ -221,6 +232,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder startArrow(Arrow value) {
       startArrow = value;
+      selectedFields.add(EdgeStyleOverrides.Field.START_ARROW);
       return this;
     }
 
@@ -233,6 +245,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder endArrow(Arrow value) {
       endArrow = value;
+      selectedFields.add(EdgeStyleOverrides.Field.END_ARROW);
       return this;
     }
 
@@ -245,6 +258,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder jumpStyle(JumpStyle value) {
       jumpStyle = value;
+      selectedFields.add(EdgeStyleOverrides.Field.JUMP_STYLE);
       return this;
     }
 
@@ -257,6 +271,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder jumpSize(double value) {
       jumpSize = value;
+      selectedFields.add(EdgeStyleOverrides.Field.JUMP_SIZE);
       return this;
     }
 
@@ -269,6 +284,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder endSize(double value) {
       endSize = value;
+      selectedFields.add(EdgeStyleOverrides.Field.END_SIZE);
       return this;
     }
 
@@ -281,6 +297,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder rounded(boolean value) {
       rounded = value;
+      selectedFields.add(EdgeStyleOverrides.Field.ROUNDED);
       return this;
     }
 
@@ -293,6 +310,7 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
      */
     public Builder arcSize(double value) {
       arcSize = value;
+      selectedFields.add(EdgeStyleOverrides.Field.ARC_SIZE);
       return this;
     }
 
@@ -306,6 +324,18 @@ public record EdgeStyle(String strokeColor, double strokeWidth, boolean dashed, 
     public EdgeStyle build() {
       return new EdgeStyle(strokeColor, strokeWidth, dashed, fontColor, fontSize, bold, startArrow,
           endArrow, jumpStyle, jumpSize, endSize, rounded, arcSize);
+    }
+
+    /**
+     * Captures the current values of properties explicitly set on this builder. Properties with no
+     * setter call inherit from the base style.
+     *
+     * @return the immutable edge style overrides
+     * @throws IllegalArgumentException
+     *           if a color, size or enum value is invalid
+     */
+    public EdgeStyleOverrides buildOverrides() {
+      return new EdgeStyleOverrides(build(), selectedFields);
     }
   }
 }
