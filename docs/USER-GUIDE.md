@@ -32,8 +32,9 @@ DOM or native compressor. Each new export is independent; there is no diagram ca
 Existing `toXml` does not compress, and calling the two old methods separately still runs
 layout twice. Custom engines retain their existing thread-safety responsibility.
 
-Only `DrawioExporter.export` guarantees a matching pair. The public record constructor
-rejects null components but accepts arbitrary non-null strings without parsing them.
+`DrawioExporter.export` and `DrawioExporter.exportDocument` each return a matching pair.
+The public record constructor rejects null components and accepts arbitrary non-null
+strings without parsing them.
 
 Encoding is compatible with the draw.io decoder: UTF-8 XML → URI encoding → raw DEFLATE without
 a zlib header → Base64 → URI encoding of Base64. The implementation uses JDK `URLEncoder` and
@@ -46,6 +47,62 @@ Generating a fragment makes no network requests.
 The internal `DrawioXmlWriter` provides `write(...)` and `writeFragment(...)`; application code
 should use `DrawioExporter`. See `examples/DrawioFragmentExample.java` for both outputs.
 Encoding was checked against the [draw.io format documentation](https://github.com/jgraph/drawio/wiki/File-Format#compression).
+
+## Multi-page documents (1.2.0)
+
+```java
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+var overview = Diagrams.diagram("Internal overview")
+    .node("api", "API").node("db", "Storage").edge("api", "db", "Reads").build();
+var payments = Diagrams.diagram("Internal payment workflow")
+    .node("api", "Payment API").node("bank", "Bank").edge("api", "bank", "Pays").build();
+var document = Diagrams.document()
+    .page("overview", "Overview", overview)
+    .page("payments", "Payments", payments)
+    .build();
+
+var exporter = DrawioExporter.builder().autoSize().build();
+var result = exporter.exportDocument(document);
+Files.writeString(Path.of("system.drawio"), result.xml(), StandardCharsets.UTF_8);
+String url = "https://app.diagrams.net/?splash=0" + result.drawioFragment();
+```
+
+Tabs follow registration order. Keep a page's ID when you rename or reorder its tab. Page IDs
+are unique and case-sensitive, titles may repeat, and both must be nonblank XML 1.0 text. The
+three arguments to `page(id, title, diagram)` supply the ID, visible title and graph independently.
+Each page owns its diagram tree, including nested groups. Node and group IDs must be unique
+within that tree, so both pages can use `api`. Connections resolve within their own page.
+
+`page(...)` validates metadata and retains the reference to a non-null `DiagramData`. Use a
+built DSL diagram or an application DTO. `build()` requires at least one registration, then
+validates and snapshots each graph into an immutable document. Each build sees the current DTO
+data. Changes to DTOs or the builder after a build have no effect on that document. A page may
+contain an empty graph. Sizing and layout run during export, using the same settings on each page.
+
+| `DrawioExporter` method | Result |
+| --- | --- |
+| `documentToXml(document)` | One editable XML document, without compression. Save it as UTF-8. |
+| `documentToDrawioFragment(document)` | One URI-safe `#R` fragment containing the complete document. |
+| `exportDocument(document)` | Matching XML and fragment from one layout per page and one XML serialization. |
+
+Append the fragment to the editor URL as returned. Browser and application URL length limits
+apply to the full document. Use the `.drawio` file when a URL is too long.
+
+Invalid metadata, diagram data and returned geometry raise `IllegalArgumentException`. Page
+graph validation and geometry validation include the page ID and preserve the original cause.
+Export processes pages in order and stops at the first failure without returning a partial
+result. Exceptions thrown by a custom layout engine propagate to the caller.
+
+The runnable [MultiPageDiagram](../examples/MultiPageDiagram.java) adds nested groups and a
+cross-group connection. Follow the [repository example commands](#run-the-repository-examples)
+with the snapshot JAR and `MultiPageDiagram` as the class name. It writes
+`target/multi-page.drawio` and `target/multi-page.drawio.url` by default. Pass a file path as the
+first argument to write the XML there and the URL alongside it with an added `.url` suffix.
 
 ## Nested groups and styles
 
@@ -593,7 +650,7 @@ immediately with `IllegalArgumentException` identifying the field (and route ind
 Custom layout engines may propagate their own exceptions; the exporter does not translate
 arbitrary engine failures. XML infrastructure failures are wrapped in IllegalStateException.
 
-Each export contains one page. Labels are escaped plain text, without HTML interpretation.
+Labels are escaped plain text, without HTML interpretation.
 By default, increase individual sizes or the global node size for longer text or larger fonts.
 Even with automatic sizing, layout cannot guarantee that all overlaps are eliminated. Practical
 nesting depth is limited by JVM resources. The default exporter is reusable; custom layout
