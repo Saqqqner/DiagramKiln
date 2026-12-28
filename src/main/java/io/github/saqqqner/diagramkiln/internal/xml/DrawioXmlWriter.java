@@ -1,20 +1,19 @@
 package io.github.saqqqner.diagramkiln.internal.xml;
 
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
 import io.github.saqqqner.diagramkiln.DiagramData;
-import io.github.saqqqner.diagramkiln.dto.LayoutResult;
 import io.github.saqqqner.diagramkiln.dto.LabeledLayoutResult;
-import io.github.saqqqner.diagramkiln.dto.PositionedEdgeLabel;
+import io.github.saqqqner.diagramkiln.dto.LayoutResult;
 import io.github.saqqqner.diagramkiln.dto.Point;
-import io.github.saqqqner.diagramkiln.internal.geometry.EdgeLabelGeometry;
-import io.github.saqqqner.diagramkiln.internal.validation.EdgeLabelGeometryValidator;
-import java.util.List;
+import io.github.saqqqner.diagramkiln.dto.PositionedEdgeLabel;
 import io.github.saqqqner.diagramkiln.dto.PositionedNode;
 import io.github.saqqqner.diagramkiln.dto.RoutedEdge;
+import io.github.saqqqner.diagramkiln.internal.geometry.EdgeLabelGeometry;
 import io.github.saqqqner.diagramkiln.internal.validation.DiagramIndex;
+import io.github.saqqqner.diagramkiln.internal.validation.EdgeLabelGeometryValidator;
 import io.github.saqqqner.diagramkiln.internal.validation.GeometryValidator;
-
+import java.io.StringWriter;
+import java.util.HashMap;
+import java.util.List;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -23,8 +22,9 @@ import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
-import java.io.StringWriter;
-import java.util.HashMap;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 /**
  * Internal serializer: callers supply a validated input snapshot and page-coordinate geometry.
@@ -58,27 +58,100 @@ public final class DrawioXmlWriter {
   }
 
   public String write(DiagramData data, LayoutResult layout) {
-    GeometryValidator.validate(data, layout);
-    return writeValidated(data, layout, null);
+    var writer = newDocument();
+    writer.appendPage("page-1", data.sectionName(), data, layout);
+    return writer.finish();
   }
 
   public String write(DiagramData data, LabeledLayoutResult result) {
-    EdgeLabelGeometryValidator.validate(data, result);
-    var labels = new PositionedEdgeLabel[result.geometry().edges().size()];
-    result.labels().forEach(label -> labels[label.edgeIndex()] = label);
-    return writeValidated(data, result.geometry(), labels);
+    var writer = newDocument();
+    writer.appendPage("page-1", data.sectionName(), data, result);
+    return writer.finish();
   }
 
-  private String writeValidated(DiagramData data, LayoutResult layout,
-      PositionedEdgeLabel[] labels) {
-    var index = new DiagramIndex(data);
-    try {
-      var document = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
-      var file = append(document, "mxfile");
+  /**
+   * {@return a fresh writer for one draw.io document}
+   */
+  public static DocumentWriter newDocument() {
+    return new DocumentWriter();
+  }
+
+  /**
+   * Internal, mutable writer for a single export. Each page supplies its own snapshot and layout.
+   */
+  public static final class DocumentWriter {
+    private final Document document;
+    private final Element file;
+
+    private DocumentWriter() {
+      try {
+        document = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
+      }
+      catch (ParserConfigurationException exception) {
+        throw new IllegalStateException("Could not generate draw.io XML", exception);
+      }
+      file = append(document, "mxfile");
       file.setAttribute("compressed", "false");
-      var page = append(file, "diagram");
-      page.setAttribute("id", "page-1");
-      page.setAttribute("name", data.sectionName());
+    }
+
+    /**
+     * Validates the geometry and appends one page.
+     *
+     * @param id
+     *          assigned page ID
+     * @param name
+     *          tab title
+     * @param data
+     *          validated input snapshot
+     * @param layout
+     *          page-coordinate geometry
+     * @throws IllegalArgumentException
+     *           if the layout geometry is invalid
+     */
+    public void appendPage(String id, String name, DiagramData data, LayoutResult layout) {
+      GeometryValidator.validate(data, layout);
+      appendValidated(id, name, data, layout, null);
+    }
+
+    /**
+     * Validates the geometry and label placement and appends one page.
+     *
+     * @param id
+     *          assigned page ID
+     * @param name
+     *          tab title
+     * @param data
+     *          validated input snapshot
+     * @param result
+     *          page-coordinate geometry and label bounds
+     * @throws IllegalArgumentException
+     *           if the layout geometry or label placement is invalid
+     */
+    public void appendPage(String id, String name, DiagramData data, LabeledLayoutResult result) {
+      EdgeLabelGeometryValidator.validate(data, result);
+      var labels = new PositionedEdgeLabel[result.geometry().edges().size()];
+      result.labels().forEach(label -> labels[label.edgeIndex()] = label);
+      appendValidated(id, name, data, result.geometry(), labels);
+    }
+
+    /**
+     * {@return one UTF-8 XML document containing all appended pages}
+     */
+    public String finish() {
+      try {
+        return serialize();
+      }
+      catch (TransformerException exception) {
+        throw new IllegalStateException("Could not generate draw.io XML", exception);
+      }
+    }
+
+    private void appendValidated(String id, String name, DiagramData data, LayoutResult layout,
+        PositionedEdgeLabel[] labels) {
+      var index = new DiagramIndex(data);
+      var page = document.createElement("diagram");
+      page.setAttribute("id", id);
+      page.setAttribute("name", name);
       var model = append(page, "mxGraphModel");
       var root = append(model, "root");
       append(root, "mxCell").setAttribute("id", "0");
@@ -140,75 +213,71 @@ public final class DrawioXmlWriter {
           }
         }
       }
-      return serialize(document);
+      file.appendChild(page);
     }
-    catch (ParserConfigurationException | TransformerException exception) {
-      throw new IllegalStateException("Could not generate draw.io XML", exception);
+
+    private void labelGeometry(Element geometry, PositionedEdgeLabel label, List<Point> points) {
+      try {
+        // Relative geometry rounds route distances in draw.io, moving fractional label boxes.
+        // Absolute edge geometry remains editable and anchors at the endpoint midpoint.
+        geometry.setAttribute("relative", "0");
+        var midpoint = EdgeLabelGeometry.midpoint(points);
+        double centerX = label.x() + label.width() / 2;
+        double centerY = label.y() + label.height() / 2;
+        double offsetX = centerX - midpoint.x();
+        double offsetY = centerY - midpoint.y();
+        if (!Double.isFinite(centerX) || !Double.isFinite(centerY) || !Double.isFinite(offsetX)
+            || !Double.isFinite(offsetY))
+          throw new IllegalArgumentException("Label offset arithmetic is not finite");
+        number(geometry, "x", 0);
+        number(geometry, "y", 0);
+        number(geometry, "width", label.width());
+        number(geometry, "height", label.height());
+        var offset = append(geometry, "mxPoint");
+        offset.setAttribute("as", "offset");
+        number(offset, "x", offsetX);
+        number(offset, "y", offsetY);
+      }
+      catch (IllegalArgumentException exception) {
+        throw new IllegalArgumentException(
+            "Invalid label placement for edge " + label.edgeIndex() + ": " + exception.getMessage(),
+            exception);
+      }
     }
-  }
 
-  private void labelGeometry(Element geometry, PositionedEdgeLabel label, List<Point> points) {
-    try {
-      // Relative geometry rounds route distances in draw.io, moving fractional label boxes.
-      // Absolute edge geometry remains editable and anchors at the endpoint midpoint.
-      geometry.setAttribute("relative", "0");
-      var midpoint = EdgeLabelGeometry.midpoint(points);
-      double centerX = label.x() + label.width() / 2;
-      double centerY = label.y() + label.height() / 2;
-      double offsetX = centerX - midpoint.x();
-      double offsetY = centerY - midpoint.y();
-      if (!Double.isFinite(centerX) || !Double.isFinite(centerY) || !Double.isFinite(offsetX)
-          || !Double.isFinite(offsetY))
-        throw new IllegalArgumentException("Label offset arithmetic is not finite");
-      number(geometry, "x", 0);
-      number(geometry, "y", 0);
-      number(geometry, "width", label.width());
-      number(geometry, "height", label.height());
-      var offset = append(geometry, "mxPoint");
-      offset.setAttribute("as", "offset");
-      number(offset, "x", offsetX);
-      number(offset, "y", offsetY);
+    private Element cell(Element root, String id, String label) {
+      var cell = append(root, "mxCell");
+      cell.setAttribute("id", id);
+      cell.setAttribute("parent", "1");
+      cell.setAttribute("value", label);
+      return cell;
     }
-    catch (IllegalArgumentException exception) {
-      throw new IllegalArgumentException(
-          "Invalid label placement for edge " + label.edgeIndex() + ": " + exception.getMessage(),
-          exception);
+
+    private String anchors(String prefix, Point point, PositionedNode node) {
+      double x = Math.max(0, Math.min(1, (point.x() - node.x()) / node.width()));
+      double y = Math.max(0, Math.min(1, (point.y() - node.y()) / node.height()));
+      return prefix + "X=" + x + ";" + prefix + "Y=" + y + ";";
     }
-  }
 
-  private Element cell(Element root, String id, String label) {
-    var cell = append(root, "mxCell");
-    cell.setAttribute("id", id);
-    cell.setAttribute("parent", "1");
-    cell.setAttribute("value", label);
-    return cell;
-  }
+    private Element append(Node parent, String name) {
+      var child = document.createElement(name);
+      parent.appendChild(child);
+      return child;
+    }
 
-  private String anchors(String prefix, Point point, PositionedNode node) {
-    double x = Math.max(0, Math.min(1, (point.x() - node.x()) / node.width()));
-    double y = Math.max(0, Math.min(1, (point.y() - node.y()) / node.height()));
-    return prefix + "X=" + x + ";" + prefix + "Y=" + y + ";";
-  }
+    private void number(Element element, String name, double value) {
+      element.setAttribute(name, Double.toString(value));
+    }
 
-  private Element append(org.w3c.dom.Node parent, String name) {
-    Document document = parent instanceof Document doc ? doc : parent.getOwnerDocument();
-    var child = document.createElement(name);
-    parent.appendChild(child);
-    return child;
-  }
-
-  private void number(Element element, String name, double value) {
-    element.setAttribute(name, Double.toString(value));
-  }
-
-  private String serialize(Document document) throws TransformerException {
-    var factory = TransformerFactory.newInstance();
-    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-    var transformer = factory.newTransformer();
-    transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
-    transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-    var output = new StringWriter();
-    transformer.transform(new DOMSource(document), new StreamResult(output));
-    return output.toString();
+    private String serialize() throws TransformerException {
+      var factory = TransformerFactory.newInstance();
+      factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      var transformer = factory.newTransformer();
+      transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
+      transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+      var output = new StringWriter();
+      transformer.transform(new DOMSource(document), new StreamResult(output));
+      return output.toString();
+    }
   }
 }
