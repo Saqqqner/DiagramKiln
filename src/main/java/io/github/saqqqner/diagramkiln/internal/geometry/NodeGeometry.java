@@ -2,6 +2,7 @@ package io.github.saqqqner.diagramkiln.internal.geometry;
 
 import io.github.saqqqner.diagramkiln.DiagramGroup;
 import io.github.saqqqner.diagramkiln.DiagramNode;
+import io.github.saqqqner.diagramkiln.config.Side;
 import io.github.saqqqner.diagramkiln.dto.Point;
 import io.github.saqqqner.diagramkiln.dto.PositionedNode;
 import io.github.saqqqner.diagramkiln.style.NodeShape;
@@ -32,6 +33,39 @@ public final class NodeGeometry {
         ? Math.sqrt(Math.max(0, 1 - x * x))
         : Math.max(0, 1 - Math.abs(x));
     return new Point(point.x(), cy + Math.copySign(ry * factor, y));
+  }
+
+  public static Point attachPinned(PositionedNode bounds, DiagramNode node, Side side,
+      double fraction) {
+    boolean lateral = side == Side.LEFT || side == Side.RIGHT;
+    double normalSize = lateral ? bounds.width() : bounds.height();
+    double tangentSize = lateral ? bounds.height() : bounds.width();
+    double tangent = fraction * tangentSize;
+    double nearestEnd = Math.min(fraction, 1 - fraction);
+    boolean leading = side == Side.LEFT || side == Side.TOP;
+    double direction = leading ? -1 : 1;
+    double normal = switch (shape(node)) {
+      case RECTANGLE -> {
+        double inset = rounded(node)
+            ? pinnedRoundedInset(radius(node, bounds), nearestEnd * tangentSize)
+            : 0;
+        yield leading ? inset : normalSize - inset;
+      }
+      // 4f(1-f) is 1-(2f-1)^2, with less cancellation near the ends of the side.
+      case ELLIPSE -> normalSize * (0.5 + direction * Math.sqrt(fraction * (1 - fraction)));
+      case DIAMOND -> normalSize * (0.5 + direction * nearestEnd);
+    };
+    return lateral
+        ? new Point(bounds.x() + normal, bounds.y() + tangent)
+        : new Point(bounds.x() + tangent, bounds.y() + normal);
+  }
+
+  private static double pinnedRoundedInset(double radius, double fromEnd) {
+    if (fromEnd >= radius)
+      return 0;
+    // Scale the circle equation by the radius before squaring lengths.
+    double scaled = fromEnd / radius;
+    return radius * (1 - Math.sqrt(scaled * (2 - scaled)));
   }
 
   public static boolean onBoundary(Point point, PositionedNode bounds, DiagramNode node) {
