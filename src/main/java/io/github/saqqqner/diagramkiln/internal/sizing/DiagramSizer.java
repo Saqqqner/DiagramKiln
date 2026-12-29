@@ -17,6 +17,7 @@ import io.github.saqqqner.diagramkiln.dto.NodeSize;
 import io.github.saqqqner.diagramkiln.dto.SizedEdge;
 import io.github.saqqqner.diagramkiln.dto.SizedLayoutNode;
 import io.github.saqqqner.diagramkiln.dto.SizedNode;
+import io.github.saqqqner.diagramkiln.internal.style.LeafFeatures;
 import io.github.saqqqner.diagramkiln.style.GroupStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -113,9 +114,10 @@ public final class DiagramSizer {
         () -> nodes.size(node.label(), node.style(), target.get(), base));
     leafIds.add(node.id());
     var size = new NodeSize(box.width(), box.height());
-    return node instanceof LayoutDiagramNode constrained
+    DiagramNode replacement = node instanceof LayoutDiagramNode constrained
         ? new SizedLayoutNode(node.id(), box.value(), node.style(), size, constrained.layout())
         : new SizedNode(node.id(), box.value(), node.style(), size);
+    return LeafFeatures.copy(node, replacement);
   }
 
   private Box measure(String context, Supplier<Box> measurement) {
