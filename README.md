@@ -261,6 +261,14 @@ Register each tab with a stable page ID and a title, then export the built docum
 See the [multi-page guide](docs/USER-GUIDE.md#multi-page-documents-120) and
 [runnable example](examples/MultiPageDiagram.java).
 
+## Add links, tooltips and icons (development 1.2.0)
+
+Use `Diagrams.fluent(...)` to configure nodes, edges and groups with callbacks. A leaf node
+can link to a web address or a tab in the same document, display a plain-text tooltip and
+include a built-in icon. Application DTOs can provide the same options through
+`NodeWithPresentation`. See the [fluent guide](docs/USER-GUIDE.md#fluent-diagrams-and-interactive-nodes-120)
+and [runnable example](examples/InteractiveDiagram.java).
+
 ## Apply a reusable theme (development 1.2.0)
 
 Select a preset with `DrawioExporter.builder().theme(Themes.MODERN).build()` and reuse the
@@ -331,6 +339,8 @@ Open `order.drawio` in draw.io. For selective sizing and manual overrides, see t
 - [Mixed node sizes](examples/MixedSizeDiagram.java): explicit sizes, nested groups and paired export.
 - [Custom layout](examples/CustomLayoutDiagram.java): fixed geometry, a group and a cross-group connection.
 - [Edge labels](examples/EdgeLabelDiagram.java): opt-in reserved sizes and editable placement (1.2.0).
+- [Interactive diagram](examples/InteractiveDiagram.java): a service overview with icons, tooltips,
+  external links and tab navigation (1.2.0).
 - [User guide](docs/USER-GUIDE.md): API details, custom layouts and validation rules.
 - [Validation report](docs/VALIDATION.md): checks and browser previews.
 
