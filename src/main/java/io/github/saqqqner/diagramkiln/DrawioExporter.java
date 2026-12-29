@@ -7,6 +7,7 @@ import io.github.saqqqner.diagramkiln.config.TargetSizeOptions;
 import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
 import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
 import io.github.saqqqner.diagramkiln.internal.sizing.DiagramSizer;
+import io.github.saqqqner.diagramkiln.internal.sizing.IconContent;
 import io.github.saqqqner.diagramkiln.internal.sizing.PreparedDiagram;
 import io.github.saqqqner.diagramkiln.internal.sizing.PreparedGeometryValidator;
 import io.github.saqqqner.diagramkiln.internal.style.ThemeResolver;
@@ -18,6 +19,7 @@ import io.github.saqqqner.diagramkiln.layout.LayoutEngine;
 import io.github.saqqqner.diagramkiln.style.DiagramTheme;
 import io.github.saqqqner.diagramkiln.style.Themes;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -192,13 +194,14 @@ public final class DrawioExporter {
       throw pageError(id, documentPage, error);
     }
     var data = prepared == null ? input : prepared.data();
+    Map<String, IconContent> iconContents = prepared == null ? Map.of() : prepared.iconContents();
     if (edgeLabelSize != null) {
       var result = layout.layoutWithEdgeLabels(data, options, edgeLabelSize);
       try {
         if (prepared != null && result != null) {
           PreparedGeometryValidator.validate(prepared, result.geometry(), result.labels());
         }
-        out.appendPage(id, name, data, result);
+        out.appendPage(id, name, data, result, iconContents);
       }
       catch (IllegalArgumentException error) {
         throw pageError(id, documentPage, error);
@@ -210,7 +213,7 @@ public final class DrawioExporter {
       if (prepared != null && result != null) {
         PreparedGeometryValidator.validate(prepared, result, List.of());
       }
-      out.appendPage(id, name, data, result);
+      out.appendPage(id, name, data, result, iconContents);
     }
     catch (IllegalArgumentException error) {
       throw pageError(id, documentPage, error);

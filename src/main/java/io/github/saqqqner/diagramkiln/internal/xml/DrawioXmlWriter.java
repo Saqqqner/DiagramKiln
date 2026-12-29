@@ -10,12 +10,15 @@ import io.github.saqqqner.diagramkiln.dto.PositionedEdgeLabel;
 import io.github.saqqqner.diagramkiln.dto.PositionedNode;
 import io.github.saqqqner.diagramkiln.dto.RoutedEdge;
 import io.github.saqqqner.diagramkiln.internal.geometry.EdgeLabelGeometry;
+import io.github.saqqqner.diagramkiln.internal.sizing.IconContent;
 import io.github.saqqqner.diagramkiln.internal.validation.DiagramIndex;
 import io.github.saqqqner.diagramkiln.internal.validation.EdgeLabelGeometryValidator;
 import io.github.saqqqner.diagramkiln.internal.validation.GeometryValidator;
 import java.io.StringWriter;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -111,8 +114,16 @@ public final class DrawioXmlWriter {
      *           if the layout geometry is invalid
      */
     public void appendPage(String id, String name, DiagramData data, LayoutResult layout) {
+      appendPage(id, name, data, layout, Map.of());
+    }
+
+    /**
+     * Validates the geometry and appends a page using the supplied measured icon and label bounds.
+     */
+    public void appendPage(String id, String name, DiagramData data, LayoutResult layout,
+        Map<String, IconContent> iconContents) {
       GeometryValidator.validate(data, layout);
-      appendValidated(id, name, data, layout, null);
+      appendValidated(id, name, data, layout, null, iconContents);
     }
 
     /**
@@ -130,10 +141,19 @@ public final class DrawioXmlWriter {
      *           if the layout geometry or label placement is invalid
      */
     public void appendPage(String id, String name, DiagramData data, LabeledLayoutResult result) {
+      appendPage(id, name, data, result, Map.of());
+    }
+
+    /**
+     * Validates the geometry and edge label placement and appends a page using the supplied
+     * measured icon and label bounds.
+     */
+    public void appendPage(String id, String name, DiagramData data, LabeledLayoutResult result,
+        Map<String, IconContent> iconContents) {
       EdgeLabelGeometryValidator.validate(data, result);
       var labels = new PositionedEdgeLabel[result.geometry().edges().size()];
       result.labels().forEach(label -> labels[label.edgeIndex()] = label);
-      appendValidated(id, name, data, result.geometry(), labels);
+      appendValidated(id, name, data, result.geometry(), labels, iconContents);
     }
 
     /**
@@ -149,7 +169,7 @@ public final class DrawioXmlWriter {
     }
 
     private void appendValidated(String id, String name, DiagramData data, LayoutResult layout,
-        PositionedEdgeLabel[] labels) {
+        PositionedEdgeLabel[] labels, Map<String, IconContent> iconContents) {
       var index = new DiagramIndex(data);
       var page = document.createElement("diagram");
       page.setAttribute("id", id);
@@ -174,7 +194,25 @@ public final class DrawioXmlWriter {
         var parent = nodes.get(parentId);
         cell.setAttribute("parent", parentId == null ? "1" : xmlIds.get(parentId));
         cell.setAttribute("vertex", "1");
-        cell.setAttribute("style", StyleWriter.node(input));
+        String style = StyleWriter.node(input);
+        if (input instanceof NodeWithPresentation decorated) {
+          var presentation = decorated.presentation();
+          var icon = presentation.icon();
+          if (icon.isPresent()) {
+            var measured = Optional.ofNullable(iconContents.get(input.id()));
+            var placement = IconWriter.place(input, node, measured);
+            if (!input.label().isEmpty()) {
+              style += StyleWriter.iconLabel(placement, node.width(), measured.isPresent());
+            }
+            if (presentation.tooltip().isPresent()) {
+              // Draw.io also looks up hints on ancestors when it resolves a child geometrically.
+              style += "tooltipCell=1;";
+            }
+            IconWriter.append(root, "icon-" + i, cellId, icon.orElseThrow(),
+                input.style().fontColor(), placement);
+          }
+        }
+        cell.setAttribute("style", style);
         var geometry = append(cell, "mxGeometry");
         geometry.setAttribute("as", "geometry");
         number(geometry, "x", node.x() - (parent == null ? 0 : parent.x()));
