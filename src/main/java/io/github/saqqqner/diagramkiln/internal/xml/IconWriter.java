@@ -12,6 +12,8 @@ import java.util.Optional;
 import org.w3c.dom.Element;
 
 final class IconWriter {
+  private static final int FIT_ROUNDING_ULPS = 4;
+
   private IconWriter() {
   }
 
@@ -24,7 +26,8 @@ final class IconWriter {
       throw new IllegalArgumentException("Icon does not fit node '" + input.id() + "'");
     }
     double stripWidth = stripWidth(input.style(), bounds);
-    if (stripWidth < ICON_SIZE) {
+    double tolerance = FIT_ROUNDING_ULPS * Math.ulp(stripWidth);
+    if (ICON_SIZE - stripWidth > tolerance) {
       throw new IllegalArgumentException("Icon does not fit node '" + input.id() + "'");
     }
 
@@ -35,11 +38,11 @@ final class IconWriter {
 
     double contentWidth = measured.map(IconContent::width).orElse(stripWidth);
     double textWidth = measured.map(IconContent::textWidth).orElse(stripWidth - TEXT_INSET);
-    if (measured.isEmpty() && textWidth <= 0) {
+    if (measured.isEmpty() && textWidth <= tolerance) {
       throw new IllegalArgumentException(
           "Icon leaves no space for text in node '" + input.id() + "'");
     }
-    if (contentWidth > stripWidth) {
+    if (contentWidth - stripWidth > tolerance) {
       throw new IllegalArgumentException("Icon and text do not fit node '" + input.id() + "'");
     }
     double left = (bounds.width() - contentWidth) / 2;
@@ -51,15 +54,16 @@ final class IconWriter {
     // with the outline to find the width at which all four corners fit.
     double height = bounds.height();
     double width = bounds.width();
-    double verticalRatio = ICON_SIZE / height;
+    double clearance = height - ICON_SIZE;
+    double clearanceRatio = clearance / height;
     return switch (style.shape()) {
-      case DIAMOND -> width * (1 - verticalRatio);
-      case ELLIPSE -> width * Math.sqrt(Math.max(0, (1 - verticalRatio) * (1 + verticalRatio)));
+      case DIAMOND -> width * clearanceRatio;
+      case ELLIPSE -> width * Math.sqrt(clearanceRatio * (1 + ICON_SIZE / height));
       case RECTANGLE -> {
         double radius = style.rounded()
             ? Math.min(width, height) * Math.min(0.5, style.arcSize() / 100)
             : 0;
-        double toTop = (height - ICON_SIZE) / 2;
+        double toTop = clearance / 2;
         if (toTop >= radius) {
           yield width;
         }

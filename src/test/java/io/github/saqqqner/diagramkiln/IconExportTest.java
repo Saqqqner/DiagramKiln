@@ -125,6 +125,47 @@ class IconExportTest {
   }
 
   @Test
+  void centersIconWhenDiamondStripIsExactlyGlyphWidth() throws Exception {
+    var diagram = Diagrams.fluent("Graph")
+        .node("fixed", "", n -> n.icon(Icons.SERVER).shape(NodeShape.DIAMOND)).build();
+    var exporter = DrawioExporter.builder().layout((diagramData, options) -> fixedBounds(100, 25))
+        .build();
+
+    String xml = exporter.toXml(diagram);
+    var glyphBounds = geometry(element(xml, ROOT + "mxCell[@parent='node-0']"));
+    assertEquals(40, number(glyphBounds, "x"), EPSILON);
+    assertEquals(2.5, number(glyphBounds, "y"), EPSILON);
+  }
+
+  @Test
+  void rejectsLabelWhenDiamondStripFitsOnlyGlyphAndGap() {
+    var diagram = Diagrams.fluent("Graph")
+        .node("fixed", "Label", n -> n.icon(Icons.SERVER).shape(NodeShape.DIAMOND)).build();
+    var exporter = DrawioExporter.builder().layout((diagramData, options) -> fixedBounds(46, 46))
+        .build();
+
+    var failure = assertThrows(IllegalArgumentException.class, () -> exporter.toXml(diagram));
+    assertTrue(failure.getMessage().contains("fixed"), failure.getMessage());
+  }
+
+  @Test
+  void placesMeasuredLabelWhenDiamondStripExactlyFitsTheContent() throws Exception {
+    var diagram = Diagrams.fluent("Graph")
+        .node("measured", "A", n -> n.icon(Icons.SERVER).shape(NodeShape.DIAMOND)).build();
+    var sizing = AutoSizeOptions.builder()
+        .nodes(n -> n.mode(SizeMode.GROW_ONLY).minWidth(1).minHeight(1).padding(0))
+        .measurer((line, style) -> new TextMetrics(4, 20)).build();
+
+    String xml = DrawioExporter.builder().nodeSize(150, 25).autoSize(sizing).build().toXml(diagram);
+    var vertex = element(xml, ROOT + "mxCell[@id='node-0']");
+    var glyphBounds = geometry(element(xml, ROOT + "mxCell[@parent='node-0']"));
+    assertEquals(150, number(geometry(vertex), "width"), EPSILON);
+    assertEquals(25, number(geometry(vertex), "height"), EPSILON);
+    assertEquals(60, number(glyphBounds, "x"), EPSILON);
+    assertEquals(4, textWidth(vertex), EPSILON);
+  }
+
+  @Test
   void embedsArtworkInResolvedColorAndPreservesNestedTerminalsAndLink() throws Exception {
     var diagram = Diagrams.fluent("Graph")
         .group("core", "Core",
