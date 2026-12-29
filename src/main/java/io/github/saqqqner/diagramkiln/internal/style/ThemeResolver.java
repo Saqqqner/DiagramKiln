@@ -84,10 +84,10 @@ public final class ThemeResolver {
     var style = edge instanceof EdgeWithOverrides selected
         ? selected.edgeOverrides().applyTo(theme.edge())
         : inheritDefault(edge.style(), Themes.DEFAULT.edge(), theme.edge());
-    if (edge instanceof SizedDiagramEdge sized)
-      return new SizedEdge(edge.sourceId(), edge.targetId(), edge.label(), style,
-          sized.labelSize());
-    return new DefaultEdge(edge.sourceId(), edge.targetId(), edge.label(), style);
+    DiagramEdge replacement = edge instanceof SizedDiagramEdge sized
+        ? new SizedEdge(edge.sourceId(), edge.targetId(), edge.label(), style, sized.labelSize())
+        : new DefaultEdge(edge.sourceId(), edge.targetId(), edge.label(), style);
+    return EdgeFeatures.copy(edge, replacement);
   }
 
   private static <S> S inheritDefault(S style, S defaultStyle, S themeStyle) {

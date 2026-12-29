@@ -18,6 +18,7 @@ import io.github.saqqqner.diagramkiln.dto.NodeSize;
 import io.github.saqqqner.diagramkiln.dto.SizedEdge;
 import io.github.saqqqner.diagramkiln.dto.SizedLayoutNode;
 import io.github.saqqqner.diagramkiln.dto.SizedNode;
+import io.github.saqqqner.diagramkiln.internal.style.EdgeFeatures;
 import io.github.saqqqner.diagramkiln.internal.style.LeafFeatures;
 import io.github.saqqqner.diagramkiln.style.GroupStyle;
 import java.util.ArrayList;
@@ -90,8 +91,9 @@ public final class DiagramSizer {
     }
     var box = measure("edge " + index, () -> labels.size(edge, target.get(), fallback));
     edgeIndices.add(index);
-    return new SizedEdge(edge.sourceId(), edge.targetId(), box.value(), edge.style(),
+    var replacement = new SizedEdge(edge.sourceId(), edge.targetId(), box.value(), edge.style(),
         new EdgeLabelSize(box.width(), box.height()));
+    return EdgeFeatures.copy(edge, replacement);
   }
 
   private DiagramGroup group(DiagramGroup group) {
