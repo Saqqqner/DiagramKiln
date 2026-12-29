@@ -13,6 +13,11 @@ The latest tagged release is **1.1.0**. The unreleased section describes changes
   Per-property overrides work with the DSL and application DTOs on every tab. See the
   [theme guide](docs/USER-GUIDE.md#themes-and-property-overrides-120) and
   [runnable example](examples/ThemeDiagram.java).
+- Use `Diagrams.fluent(...)` for callback configuration of nodes, edges and nested groups.
+  Leaf nodes can include a web or page link, a plain-text tooltip and an embedded icon. Application
+  DTOs can supply the same presentation through `NodeWithPresentation`. See the
+  [fluent guide](docs/USER-GUIDE.md#fluent-diagrams-and-interactive-nodes-120) and
+  [runnable example](examples/InteractiveDiagram.java).
 - Enable `DrawioExporter.builder().autoSize()` to size nodes, edge labels and group headers
   from their text. Existing exports keep their previous behavior. Explicit sizes take priority.
 - Configure each target separately with `FIT_CONTENT`, `GROW_ONLY` or `WRAP`. Choose explicit

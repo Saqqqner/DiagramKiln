@@ -58,13 +58,18 @@ public final class ThemeResolver {
         : inheritDefault(node.style(), Themes.DEFAULT.node(), theme.node());
     var size = node instanceof SizedDiagramNode sized ? sized.size() : null;
     var layout = node instanceof LayoutDiagramNode configured ? configured.layout() : null;
-    if (size == null)
-      return layout == null
+    DiagramNode replacement;
+    if (size == null) {
+      replacement = layout == null
           ? new DefaultNode(node.id(), node.label(), style)
           : new LayoutNode(node.id(), node.label(), style, layout);
-    return layout == null
-        ? new SizedNode(node.id(), node.label(), style, size)
-        : new SizedLayoutNode(node.id(), node.label(), style, size, layout);
+    }
+    else {
+      replacement = layout == null
+          ? new SizedNode(node.id(), node.label(), style, size)
+          : new SizedLayoutNode(node.id(), node.label(), style, size, layout);
+    }
+    return LeafFeatures.copy(node, replacement);
   }
 
   private static DefaultGroup resolveGroup(DiagramGroup group, DiagramTheme theme) {

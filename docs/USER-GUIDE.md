@@ -104,6 +104,94 @@ with the snapshot JAR and `MultiPageDiagram` as the class name. It writes
 `target/multi-page.drawio` and `target/multi-page.drawio.url` by default. Pass a file path as the
 first argument to write the XML there and the URL alongside it with an added `.url` suffix.
 
+## Fluent diagrams and interactive nodes (1.2.0)
+
+`Diagrams.fluent(name)` provides callbacks for node, edge and group options. Groups use the
+same fluent methods for their contents as the root diagram. Each callback runs once per
+registration, and the builder captures its settings when it returns. A built diagram is an
+immutable snapshot. You can reuse the resulting `DiagramData` across exports with different
+themes.
+
+```java
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.style.Icons;
+import io.github.saqqqner.diagramkiln.style.Themes;
+
+var overview = Diagrams.fluent("Overview")
+    .node("api", "API Gateway", n -> n.rounded(true).fillColor("#DBEAFE")
+        .icon(Icons.SERVER).link("https://example.com/api?view=public#methods")
+        .tooltip("<b>API</b> & \"quotes\"\n支払い"))
+    .group("core", "Processing", g -> g.bold(true), contents -> contents
+        .node("pay", "Payment", n -> n.icon(Icons.CREDIT_CARD).linkToPage("payments")))
+    .edge("api", "pay", e -> e.label("Submit").dashed(true))
+    .build();
+var detail = Diagrams.fluent("Payments")
+    .node("db", "Ledger", n -> n.icon(Icons.DATABASE))
+    .build();
+var document = Diagrams.document().page("overview", "Overview", overview)
+    .page("payments", "Payment details", detail).build();
+var result = DrawioExporter.builder().theme(Themes.MODERN).autoSize().build()
+    .exportDocument(document);
+```
+
+### Migrate a diagram to callbacks
+
+Existing `Diagrams.diagram(...)` calls still work. To migrate a builder, start with
+`Diagrams.fluent(...)` and move edge labels into `e -> e.label("Submit")`. Omit the edge
+callback for an empty label. Apply node or group styling through their options. For example,
+`n -> n.rounded(false).size(240, 90)` explicitly sets square corners and fixed dimensions.
+Only explicitly selected style properties override the theme, including values such as `false`
+and `0`. Set each property you need to preserve when migrating from a complete style. When
+using this DSL alongside application DTOs on other tabs, implement `NodeWithPresentation` on
+leaves that need presentation and return a `NodePresentation` built with the same setters.
+
+### Links and tooltips in draw.io
+
+- Use `link(uri)` for an absolute HTTP or HTTPS address with a host. The address must be free
+  of credentials, raw whitespace, control characters and backslashes. Query strings and
+  fragments are preserved. Validation runs locally.
+- Use `linkToPage(id)` for an exact, case-sensitive page ID. All targets must exist when the
+  document is built, so links can point forward or back, including to the current page. Tab
+  titles may repeat. Links continue to use IDs when tabs are renamed or reordered. Linked IDs
+  may contain commas, percent signs, number signs, surrounding spaces and Unicode. draw.io
+  strips tabs, carriage returns and line feeds during navigation, so document build rejects
+  link targets containing those characters. Such IDs are still valid for unlinked pages.
+  Export a node with a page link as part of a document, since standalone export cannot
+  resolve it.
+- Set at most one destination on a leaf. `tooltip(text)` works with or without a destination
+  and preserves line breaks and literal markup characters as plain text. Presentation options
+  apply to leaf nodes only. Group callbacks configure appearance and contents.
+- Select a linked node in the editor and use its link control to follow the destination.
+  Hover over a node to read its tooltip. You can move the node and edit its label in draw.io.
+  An embedded icon moves with its node.
+
+### Icon sizing
+
+Choose `Icons.SERVER`, `Icons.DATABASE` or `Icons.CREDIT_CARD`. The embedded monochrome glyph
+uses the resolved node text color and needs no external image, font or network connection.
+An icon is 20 × 20 pixels. It sits to the left of a nonempty label with a 6-pixel gap.
+When the label is empty, the icon is centered on its own. The node retains its selected shape.
+
+Automatic node sizing treats the icon as content and reserves 26 pixels before wrapping a
+nonempty label. An icon-only node reserves a centered 20 × 20 box without a gap or text
+measurement. An empty leaf without an icon keeps the global size. Padding, minima, shape fit
+and the selected sizing policy apply to measured nodes. With `EXPLICIT` wrapping the export
+includes measured line breaks. With `DRAWIO` wrapping the editor reflows the input text in
+the reserved label region.
+
+An explicit size, or disabling automatic node sizing, skips text measurement. The exporter
+fits the icon and label region inside the centered 20-pixel-high strip of the final shape.
+The bundled layout engine preserves explicit sizes. A custom engine can resize an unmeasured
+node. If the final shape cannot fit the icon or leaves no room beside it for a nonempty label,
+export reports the affected node and page.
+
+Compile and run [InteractiveDiagram](../examples/InteractiveDiagram.java) with the snapshot JAR
+using the [repository example commands](#run-the-repository-examples). Pass a destination such
+as `target/interactive.drawio` as the first argument. The example writes editable XML to that
+path and the matching URL to the same path with `.url` appended. Its linked tabs have distinct
+markers you can use to identify their contents in draw.io.
+
 ## Nested groups and styles
 
 ```java

@@ -44,6 +44,17 @@ public final class Diagrams {
   }
 
   /**
+   * Starts an ordered diagram description with callbacks for configuring elements.
+   *
+   * @param sectionName
+   *          page or container title, which may be empty
+   * @return a new single-threaded fluent builder
+   */
+  public static FluentDiagramBuilder fluent(String sectionName) {
+    return new FluentDiagramBuilder(sectionName);
+  }
+
+  /**
    * Starts an ordered draw.io document. Page graphs are captured when the document is built.
    *
    * @return a new single-threaded document builder

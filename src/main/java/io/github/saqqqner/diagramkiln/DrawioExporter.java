@@ -7,16 +7,20 @@ import io.github.saqqqner.diagramkiln.config.TargetSizeOptions;
 import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
 import io.github.saqqqner.diagramkiln.dto.EdgeLabelSize;
 import io.github.saqqqner.diagramkiln.internal.sizing.DiagramSizer;
+import io.github.saqqqner.diagramkiln.internal.sizing.IconContent;
 import io.github.saqqqner.diagramkiln.internal.sizing.PreparedDiagram;
 import io.github.saqqqner.diagramkiln.internal.sizing.PreparedGeometryValidator;
 import io.github.saqqqner.diagramkiln.internal.style.ThemeResolver;
 import io.github.saqqqner.diagramkiln.internal.validation.DiagramValidator;
+import io.github.saqqqner.diagramkiln.internal.validation.PageLinks;
 import io.github.saqqqner.diagramkiln.internal.xml.DrawioXmlWriter;
 import io.github.saqqqner.diagramkiln.layout.ElkLayout;
 import io.github.saqqqner.diagramkiln.layout.LayoutEngine;
 import io.github.saqqqner.diagramkiln.style.DiagramTheme;
 import io.github.saqqqner.diagramkiln.style.Themes;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Converts Java diagram data to editable draw.io XML or a compressed #R URL fragment. Single
@@ -62,12 +66,14 @@ public final class DrawioExporter {
    *          non-null tree with globally unique ids
    * @return an uncompressed, editable single-page draw.io document
    * @throws IllegalArgumentException
-   *           if the input graph or returned layout geometry is invalid
+   *           if the input graph or returned layout geometry is invalid, or the diagram contains a
+   *           page link
    * @throws UnsupportedOperationException
    *           if label placement is enabled but the engine does not support it
    */
   public String toXml(DiagramData diagram) {
     var snapshot = DiagramValidator.snapshot(diagram);
+    PageLinks.validate(snapshot, null, Set.of());
     var out = DrawioXmlWriter.newDocument();
     appendPage(out, "page-1", snapshot.sectionName(), snapshot, false);
     return out.finish();
@@ -108,7 +114,8 @@ public final class DrawioExporter {
    *          non-null tree with globally unique ids
    * @return #R followed by URI-escaped Base64 of raw-DEFLATE-compressed URI-encoded XML
    * @throws IllegalArgumentException
-   *           if the input graph or returned layout geometry is invalid
+   *           if the input graph or returned layout geometry is invalid, or the diagram contains a
+   *           page link
    * @throws UnsupportedOperationException
    *           if label placement is enabled but the engine does not support it
    */
@@ -145,7 +152,7 @@ public final class DrawioExporter {
    *          non-null tree with globally unique ids; do not mutate during capture
    * @return two immutable strings describing the same captured input and geometry
    * @throws IllegalArgumentException
-   *           if input or layout geometry is invalid
+   *           if input or layout geometry is invalid, or the diagram contains a page link
    * @throws UnsupportedOperationException
    *           if label placement is enabled but the engine does not support it
    */
@@ -187,13 +194,14 @@ public final class DrawioExporter {
       throw pageError(id, documentPage, error);
     }
     var data = prepared == null ? input : prepared.data();
+    Map<String, IconContent> iconContents = prepared == null ? Map.of() : prepared.iconContents();
     if (edgeLabelSize != null) {
       var result = layout.layoutWithEdgeLabels(data, options, edgeLabelSize);
       try {
         if (prepared != null && result != null) {
           PreparedGeometryValidator.validate(prepared, result.geometry(), result.labels());
         }
-        out.appendPage(id, name, data, result);
+        out.appendPage(id, name, data, result, iconContents);
       }
       catch (IllegalArgumentException error) {
         throw pageError(id, documentPage, error);
@@ -205,7 +213,7 @@ public final class DrawioExporter {
       if (prepared != null && result != null) {
         PreparedGeometryValidator.validate(prepared, result, List.of());
       }
-      out.appendPage(id, name, data, result);
+      out.appendPage(id, name, data, result, iconContents);
     }
     catch (IllegalArgumentException error) {
       throw pageError(id, documentPage, error);

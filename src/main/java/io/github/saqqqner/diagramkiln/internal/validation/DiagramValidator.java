@@ -9,6 +9,7 @@ import io.github.saqqqner.diagramkiln.GroupHeaderLayout;
 import io.github.saqqqner.diagramkiln.GroupWithOverrides;
 import io.github.saqqqner.diagramkiln.LayoutDiagramNode;
 import io.github.saqqqner.diagramkiln.NodeWithOverrides;
+import io.github.saqqqner.diagramkiln.NodeWithPresentation;
 import io.github.saqqqner.diagramkiln.SizedDiagramEdge;
 import io.github.saqqqner.diagramkiln.SizedDiagramNode;
 import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
@@ -19,6 +20,7 @@ import io.github.saqqqner.diagramkiln.dto.LayoutNode;
 import io.github.saqqqner.diagramkiln.dto.SizedEdge;
 import io.github.saqqqner.diagramkiln.dto.SizedLayoutNode;
 import io.github.saqqqner.diagramkiln.dto.SizedNode;
+import io.github.saqqqner.diagramkiln.internal.style.LeafFeatures;
 import io.github.saqqqner.diagramkiln.internal.style.OverrideSnapshots;
 
 import java.util.ArrayList;
@@ -87,6 +89,8 @@ public final class DiagramValidator {
       throw new IllegalArgumentException(context + " must not declare a leaf layout");
     if (group instanceof NodeWithOverrides)
       throw new IllegalArgumentException(context + " must not declare leaf overrides");
+    if (group instanceof NodeWithPresentation)
+      throw new IllegalArgumentException(context + " must not declare leaf presentation");
     var nested = capture(group.diagram(), active);
     if (group instanceof GroupWithOverrides selected) {
       var overrides = require(selected.groupOverrides(), context + " overrides");
@@ -112,15 +116,24 @@ public final class DiagramValidator {
     var size = node instanceof SizedDiagramNode sized
         ? require(sized.size(), context + " size")
         : null;
-    if (overrides != null)
-      return OverrideSnapshots.node(id, label, overrides, size, layout);
-    if (size == null)
-      return layout == null
+    var presentation = node instanceof NodeWithPresentation presented
+        ? require(presented.presentation(), context + " presentation")
+        : null;
+    DiagramNode snapshot;
+    if (overrides != null) {
+      snapshot = OverrideSnapshots.node(id, label, overrides, size, layout);
+    }
+    else if (size == null) {
+      snapshot = layout == null
           ? new DefaultNode(id, label, style)
           : new LayoutNode(id, label, style, layout);
-    return layout == null
-        ? new SizedNode(id, label, style, size)
-        : new SizedLayoutNode(id, label, style, size, layout);
+    }
+    else {
+      snapshot = layout == null
+          ? new SizedNode(id, label, style, size)
+          : new SizedLayoutNode(id, label, style, size, layout);
+    }
+    return presentation == null ? snapshot : LeafFeatures.attach(snapshot, presentation);
   }
 
   private static DiagramEdge captureEdge(DiagramEdge edge) {

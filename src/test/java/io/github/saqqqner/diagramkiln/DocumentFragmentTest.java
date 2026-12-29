@@ -119,7 +119,7 @@ class DocumentFragmentTest {
     assertThrows(IllegalArgumentException.class, () -> exporter.export(null));
   }
 
-  private String decode(String fragment) throws Exception {
+  static String decode(String fragment) throws Exception {
     assertTrue(fragment.startsWith("#R"));
     assertFalse(fragment.contains("+"));
     assertFalse(fragment.contains("/"));

@@ -6,6 +6,7 @@ import io.github.saqqqner.diagramkiln.DiagramGroup;
 import io.github.saqqqner.diagramkiln.DiagramNode;
 import io.github.saqqqner.diagramkiln.GroupHeaderLayout;
 import io.github.saqqqner.diagramkiln.LayoutDiagramNode;
+import io.github.saqqqner.diagramkiln.NodeWithPresentation;
 import io.github.saqqqner.diagramkiln.SizedDiagramEdge;
 import io.github.saqqqner.diagramkiln.SizedDiagramNode;
 import io.github.saqqqner.diagramkiln.config.AutoSizeOptions;
@@ -17,6 +18,7 @@ import io.github.saqqqner.diagramkiln.dto.NodeSize;
 import io.github.saqqqner.diagramkiln.dto.SizedEdge;
 import io.github.saqqqner.diagramkiln.dto.SizedLayoutNode;
 import io.github.saqqqner.diagramkiln.dto.SizedNode;
+import io.github.saqqqner.diagramkiln.internal.style.LeafFeatures;
 import io.github.saqqqner.diagramkiln.style.GroupStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,6 +39,7 @@ public final class DiagramSizer {
   private final Set<String> leafIds = new HashSet<>();
   private final Set<Integer> edgeIndices = new HashSet<>();
   private final Map<String, Double> headerWidths = new HashMap<>();
+  private final Map<String, IconContent> iconContents = new HashMap<>();
   private int nextEdge;
 
   /** Provides access to the package-private group constructor at the exporter boundary. */
@@ -63,7 +66,8 @@ public final class DiagramSizer {
       AutoSizeOptions sizing, EdgeLabelSize fallback, GroupFactory groups) {
     var sizer = new DiagramSizer(layout, sizing, fallback, groups);
     var data = sizer.visit(snapshot);
-    return new PreparedDiagram(data, sizer.leafIds, sizer.edgeIndices, sizer.headerWidths);
+    return new PreparedDiagram(data, sizer.leafIds, sizer.edgeIndices, sizer.headerWidths,
+        sizer.iconContents);
   }
 
   private DefaultDiagram visit(DiagramData data) {
@@ -106,19 +110,36 @@ public final class DiagramSizer {
 
   private DiagramNode leaf(DiagramNode node) {
     var target = sizing.nodes();
-    if (target.isEmpty() || node instanceof SizedDiagramNode || node.label().isEmpty()) {
+    if (target.isEmpty() || node instanceof SizedDiagramNode) {
       return node;
     }
-    var box = measure("node " + node.id(),
-        () -> nodes.size(node.label(), node.style(), target.get(), base));
-    leafIds.add(node.id());
+    String label = node.label();
+    boolean hasIcon = node instanceof NodeWithPresentation presented
+        && presented.presentation().icon().isPresent();
+    if (!hasIcon && label.isEmpty()) {
+      return node;
+    }
+    String id = node.id();
+    var style = node.style();
+    String context = "node " + id;
+    Box box;
+    if (hasIcon) {
+      var fit = measure(context, () -> nodes.sizeWithIcon(label, style, target.get(), base));
+      iconContents.put(id, fit.content());
+      box = fit.box();
+    }
+    else {
+      box = measure(context, () -> nodes.size(label, style, target.get(), base));
+    }
+    leafIds.add(id);
     var size = new NodeSize(box.width(), box.height());
-    return node instanceof LayoutDiagramNode constrained
-        ? new SizedLayoutNode(node.id(), box.value(), node.style(), size, constrained.layout())
-        : new SizedNode(node.id(), box.value(), node.style(), size);
+    DiagramNode replacement = node instanceof LayoutDiagramNode constrained
+        ? new SizedLayoutNode(id, box.value(), style, size, constrained.layout())
+        : new SizedNode(id, box.value(), style, size);
+    return LeafFeatures.copy(node, replacement);
   }
 
-  private Box measure(String context, Supplier<Box> measurement) {
+  private <T> T measure(String context, Supplier<T> measurement) {
     try {
       return measurement.get();
     }
