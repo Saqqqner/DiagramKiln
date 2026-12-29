@@ -1,12 +1,18 @@
 package io.github.saqqqner.diagramkiln;
 
 import io.github.saqqqner.diagramkiln.config.NodeLayout;
+import io.github.saqqqner.diagramkiln.config.Port;
+import io.github.saqqqner.diagramkiln.config.Side;
 import io.github.saqqqner.diagramkiln.dto.NodeSize;
 import io.github.saqqqner.diagramkiln.internal.style.LeafFeatures;
 import io.github.saqqqner.diagramkiln.internal.style.OverrideSnapshots;
 import io.github.saqqqner.diagramkiln.style.Icons;
 import io.github.saqqqner.diagramkiln.style.NodeShape;
 import io.github.saqqqner.diagramkiln.style.NodeStyle;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Mutable leaf configuration supplied to a fluent node callback. Selected style properties override
@@ -16,6 +22,7 @@ import io.github.saqqqner.diagramkiln.style.NodeStyle;
 public final class NodeOptions {
   private final NodeStyle.Builder style = NodeStyle.builder();
   private final NodePresentation.Builder presentation = NodePresentation.builder();
+  private final Map<String, Port> ports = new LinkedHashMap<>();
   private NodeSize size;
   private NodeLayout layout;
 
@@ -231,12 +238,56 @@ public final class NodeOptions {
     return this;
   }
 
+  /**
+   * Declares a reusable attachment point on a physical side. Side-only declarations are spaced
+   * evenly on that side in declaration order, including unused declarations.
+   *
+   * @param name
+   *          exact, case-sensitive name unique to this node
+   * @param side
+   *          physical side in page coordinates
+   * @return these options
+   * @throws IllegalArgumentException
+   *           if the side is null or the name is null, blank, forbidden in XML 1.0, or already
+   *           declared on this node
+   * @see Port#on(String, Side)
+   */
+  public NodeOptions port(String name, Side side) {
+    return declarePort(Port.on(name, side));
+  }
+
+  /**
+   * Declares a reusable attachment point on the edge of the final node bounding box. The point is
+   * projected onto the visible outline.
+   *
+   * @param name
+   *          exact, case-sensitive name unique to this node
+   * @param x
+   *          horizontal fraction from the left, in [0, 1]
+   * @param y
+   *          vertical fraction from the top, in [0, 1]
+   * @return these options
+   * @throws IllegalArgumentException
+   *           if the coordinates do not specify a point on the bounding-box boundary or the name is
+   *           null, blank, forbidden in XML 1.0, or already declared on this node
+   * @see Port#at(String, double, double)
+   */
+  public NodeOptions port(String name, double x, double y) {
+    return declarePort(Port.at(name, x, y));
+  }
+
+  private NodeOptions declarePort(Port port) {
+    if (ports.putIfAbsent(port.name(), port) != null)
+      throw new IllegalArgumentException("duplicate port name: " + port.name());
+    return this;
+  }
+
   DiagramNode freeze(String id, String label) {
     var node = OverrideSnapshots.node(id, label, style.buildOverrides(), size, layout);
     var value = presentation.build();
-    if (value.link().isEmpty() && value.pageId().isEmpty() && value.tooltip().isEmpty()
-        && value.icon().isEmpty())
-      return node;
-    return LeafFeatures.attach(node, value);
+    if (value.link().isPresent() || value.pageId().isPresent() || value.tooltip().isPresent()
+        || value.icon().isPresent())
+      node = LeafFeatures.attach(node, value);
+    return ports.isEmpty() ? node : LeafFeatures.withPorts(node, List.copyOf(ports.values()));
   }
 }
