@@ -121,17 +121,17 @@ class PortLayoutTest {
     assertTrue(failure.getMessage().contains("source boundary"));
   }
 
-  private static PositionedNode node(LayoutResult result, String id) {
+  private PositionedNode node(LayoutResult result, String id) {
     return result.nodes().stream().filter(n -> n.id().equals(id)).findFirst().orElseThrow();
   }
 
-  private static void assertRoute(RoutedEdge edge, Point source, Point target) {
+  private void assertRoute(RoutedEdge edge, Point source, Point target) {
     var points = edge.points();
     assertPoint(source, points.get(0));
     assertPoint(target, points.get(points.size() - 1));
   }
 
-  private static void assertPoint(Point expected, Point actual) {
+  private void assertPoint(Point expected, Point actual) {
     assertEquals(expected.x(), actual.x(), EPSILON);
     assertEquals(expected.y(), actual.y(), EPSILON);
   }

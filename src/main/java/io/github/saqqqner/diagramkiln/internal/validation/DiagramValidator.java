@@ -14,6 +14,7 @@ import io.github.saqqqner.diagramkiln.NodeWithPorts;
 import io.github.saqqqner.diagramkiln.NodeWithPresentation;
 import io.github.saqqqner.diagramkiln.SizedDiagramEdge;
 import io.github.saqqqner.diagramkiln.SizedDiagramNode;
+import io.github.saqqqner.diagramkiln.config.Anchor;
 import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
 import io.github.saqqqner.diagramkiln.dto.DefaultEdge;
 import io.github.saqqqner.diagramkiln.dto.DefaultGroup;
@@ -41,11 +42,15 @@ public final class DiagramValidator {
   public static DefaultDiagram snapshot(DiagramData data) {
     var result = capture(data);
     var index = new DiagramIndex(result);
-    for (var edge : index.edges()) {
+    var edges = index.edges();
+    for (int i = 0; i < edges.size(); i++) {
+      var edge = edges.get(i);
       if (index.node(edge.sourceId()) == null)
-        throw new IllegalArgumentException("Unknown source node: " + edge.sourceId());
+        throw PortValidator.unknownNode(i, "source", edge.sourceId(),
+            edge instanceof EdgeWithPorts anchored ? anchored.sourceAnchor() : Anchor.auto());
       if (index.node(edge.targetId()) == null)
-        throw new IllegalArgumentException("Unknown target node: " + edge.targetId());
+        throw PortValidator.unknownNode(i, "target", edge.targetId(),
+            edge instanceof EdgeWithPorts anchored ? anchored.targetAnchor() : Anchor.auto());
     }
     PortValidator.validate(index);
     return result;

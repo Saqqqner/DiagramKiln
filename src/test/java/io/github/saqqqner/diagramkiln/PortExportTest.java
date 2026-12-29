@@ -200,7 +200,7 @@ class PortExportTest {
         assertThrows(IllegalArgumentException.class, () -> exporter.documentToXml(document)));
   }
 
-  private static DiagramData mixedDiagram(boolean reversed) {
+  private DiagramData mixedDiagram(boolean reversed) {
     var graph = Diagrams.fluent("Matrix").group("g", HEADER, g -> {
       g.node("api", API_LABEL, n -> n.port("service", Side.RIGHT)).node("internal", "Internal");
       directed(g, "api", "internal", reversed, e -> namedEnd(e.label("Local"), reversed));
@@ -217,19 +217,19 @@ class PortExportTest {
     return graph.build();
   }
 
-  private static void namedEnd(EdgeOptions edge, boolean reversed) {
+  private void namedEnd(EdgeOptions edge, boolean reversed) {
     if (reversed)
       edge.toPort("service");
     else
       edge.fromPort("service");
   }
 
-  private static void directed(FluentDiagramBuilder graph, String source, String target,
-      boolean reversed, Consumer<EdgeOptions> configure) {
+  private void directed(FluentDiagramBuilder graph, String source, String target, boolean reversed,
+      Consumer<EdgeOptions> configure) {
     graph.edge(reversed ? target : source, reversed ? source : target, configure);
   }
 
-  private static void assertMixedGeometry(DiagramData data, LayoutResult geometry, boolean reversed,
+  private void assertMixedGeometry(DiagramData data, LayoutResult geometry, boolean reversed,
       boolean resized) {
     GeometryValidator.validate(data, geometry);
     assertEquals(List.of(0, 1, 2, 3),
@@ -256,7 +256,7 @@ class PortExportTest {
     }
   }
 
-  private static Point firstDistinctPoint(List<Point> points, boolean source, Point terminal) {
+  private Point firstDistinctPoint(List<Point> points, boolean source, Point terminal) {
     int step = source ? 1 : -1;
     for (int i = source ? 1 : points.size() - 2; i >= 0 && i < points.size(); i += step) {
       var point = points.get(i);
@@ -267,18 +267,18 @@ class PortExportTest {
     throw new AssertionError("Route has no distinct point from " + terminal);
   }
 
-  private static DiagramData simplePage(String caption, Side side) {
+  private DiagramData simplePage(String caption, Side side) {
     return Diagrams.fluent(caption).node("a", "A").node("b", "B").edge("a", "b", e -> e.from(side))
         .build();
   }
 
-  private static LayoutResult customGeometry() {
+  private LayoutResult customGeometry() {
     return new LayoutResult(
         List.of(new PositionedNode("a", 0, 0, 100, 40), new PositionedNode("b", 130, 0, 90, 40)),
         List.of(new RoutedEdge(0, List.of(new Point(100, 20), new Point(130, 5)))));
   }
 
-  private static void assertXmlAnchor(Element cell, boolean target, double x, double y) {
+  private void assertXmlAnchor(Element cell, boolean target, double x, double y) {
     String prefix = target ? "entry" : "exit";
     assertEquals(x, styleNumber(cell, prefix + "X"), EPSILON);
     assertEquals(y, styleNumber(cell, prefix + "Y"), EPSILON);
@@ -286,13 +286,13 @@ class PortExportTest {
     assertEquals(0, styleNumber(cell, "entryPerimeter"));
   }
 
-  private static Document parse(String xml) throws Exception {
+  private Document parse(String xml) throws Exception {
     var factory = DocumentBuilderFactory.newInstance();
     factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
     return factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
   }
 
-  private static Element cell(Document document, String id) {
+  private Element cell(Document document, String id) {
     var cells = document.getElementsByTagName("mxCell");
     for (int i = 0; i < cells.getLength(); i++) {
       var cell = (Element) cells.item(i);
@@ -302,15 +302,15 @@ class PortExportTest {
     throw new AssertionError("Missing cell " + id);
   }
 
-  private static Element geometry(Element cell) {
+  private Element geometry(Element cell) {
     return (Element) cell.getElementsByTagName("mxGeometry").item(0);
   }
 
-  private static double geometryNumber(Element cell, String key) {
+  private double geometryNumber(Element cell, String key) {
     return Double.parseDouble(geometry(cell).getAttribute(key));
   }
 
-  private static double styleNumber(Element cell, String key) {
+  private double styleNumber(Element cell, String key) {
     for (String term : cell.getAttribute("style").split(";")) {
       if (term.startsWith(key + "="))
         return Double.parseDouble(term.substring(key.length() + 1));

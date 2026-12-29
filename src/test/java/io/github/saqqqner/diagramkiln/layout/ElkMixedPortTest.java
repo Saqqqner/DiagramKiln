@@ -145,14 +145,14 @@ class ElkMixedPortTest {
     }
   }
 
-  private static void configure(ElkNode node, Direction direction) {
+  private void configure(ElkNode node, Direction direction) {
     node.setProperty(CoreOptions.ALGORITHM, ALGORITHM);
     node.setProperty(CoreOptions.DIRECTION, direction);
     node.setProperty(CoreOptions.HIERARCHY_HANDLING, HierarchyHandling.INCLUDE_CHILDREN);
     node.setProperty(CoreOptions.EDGE_ROUTING, EdgeRouting.ORTHOGONAL);
   }
 
-  private static ElkNode leaf(ElkNode parent, String id) {
+  private ElkNode leaf(ElkNode parent, String id) {
     var node = ElkGraphUtil.createNode(parent);
     node.setIdentifier(id);
     node.setProperty(CoreOptions.NODE_SIZE_CONSTRAINTS, SizeConstraint.fixed());
@@ -160,8 +160,8 @@ class ElkMixedPortTest {
     return node;
   }
 
-  private static ElkEdge connect(ElkConnectableShape source, ElkConnectableShape target,
-      boolean reverse, boolean labeled) {
+  private ElkEdge connect(ElkConnectableShape source, ElkConnectableShape target, boolean reverse,
+      boolean labeled) {
     var edge = reverse
         ? ElkGraphUtil.createSimpleEdge(target, source)
         : ElkGraphUtil.createSimpleEdge(source, target);
@@ -174,7 +174,7 @@ class ElkMixedPortTest {
     return edge;
   }
 
-  private static Point origin(ElkNode node) {
+  private Point origin(ElkNode node) {
     double x = 0;
     double y = 0;
     for (var current = node; current.getParent() != null; current = current.getParent()) {
@@ -184,13 +184,13 @@ class ElkMixedPortTest {
     return new Point(x, y);
   }
 
-  private static PositionedNode bounds(ElkNode node) {
+  private PositionedNode bounds(ElkNode node) {
     var offset = origin(node);
     return new PositionedNode(node.getIdentifier(), offset.x(), offset.y(), node.getWidth(),
         node.getHeight());
   }
 
-  private static List<Point> rawPoints(ElkEdge edge) {
+  private List<Point> rawPoints(ElkEdge edge) {
     assertEquals(1, edge.getSections().size());
     var section = edge.getSections().get(0);
     var offset = origin(edge.getContainingNode());
@@ -202,12 +202,12 @@ class ElkMixedPortTest {
     return points;
   }
 
-  private static void assertOnBox(Point point, PositionedNode bounds) {
+  private void assertOnBox(Point point, PositionedNode bounds) {
     var rectangle = new DefaultNode(bounds.id(), bounds.id());
     assertTrue(NodeGeometry.onBoundary(point, bounds, rectangle), () -> point + " vs " + bounds);
   }
 
-  private static void assertLabelBounds(ElkEdge edge, ElkNode graph) {
+  private void assertLabelBounds(ElkEdge edge, ElkNode graph) {
     assertEquals(1, edge.getLabels().size());
     var label = edge.getLabels().get(0);
     assertEquals(45, label.getWidth());

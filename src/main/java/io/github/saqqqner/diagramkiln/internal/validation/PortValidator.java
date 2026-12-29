@@ -42,6 +42,13 @@ final class PortValidator {
     return anchor;
   }
 
+  static IllegalArgumentException unknownNode(int index, String end, String nodeId, Anchor anchor) {
+    if (anchor.kind() == Anchor.Kind.AUTO)
+      return new IllegalArgumentException("Unknown " + end + " node: " + nodeId);
+    return new IllegalArgumentException(
+        endpoint(index, end, nodeId) + " is unknown and cannot select " + anchor);
+  }
+
   static void validate(DiagramIndex index) {
     var names = new HashMap<String, Set<String>>();
     var edges = index.edges();

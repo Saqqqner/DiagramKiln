@@ -152,8 +152,36 @@ class PortCaptureTest {
   void validatesAllEndpointIdsBeforeResolvingPortNames() {
     var api = new PortLeaf("api", List.of());
     var data = page(List.of(api), new Link("api", "api", "", Anchor.named("bad"), Anchor.auto()),
-        new Link("api", "missing", "", Anchor.auto(), Anchor.named("bad")));
-    assertInvalid(data, "Unknown target node", "missing");
+        new Link("api", "missing", "", Anchor.auto(), Anchor.named("input")));
+    assertInvalid(data, "edge 1", "target", "missing", "input");
+  }
+
+  @Test
+  void reportsMissingPinnedSourceWithDocumentPageAndTraversalIndex() {
+    var api = new PortLeaf("api", List.of());
+    var existing = new DefaultEdge("api", "api", "", EdgeStyle.defaults());
+    var child = page(List.of(api),
+        new Link("missing", "api", "", Anchor.named("output"), Anchor.auto()));
+    var invalid = page(List.of(new DefaultGroup("west", child)), existing);
+    var builder = Diagrams.document().page("first", "First", diagram(api)).page("second", "Second",
+        invalid);
+    var error = assertThrows(IllegalArgumentException.class, builder::build);
+    assertMessage(error, "Page 'second'", "edge 1", "source", "missing", "output");
+  }
+
+  @Test
+  void preservesMissingAutomaticEndpointMessages() {
+    var api = new PortLeaf("api", List.of());
+    var missingSource = page(List.of(api),
+        new DefaultEdge("missing", "api", "", EdgeStyle.defaults()));
+    var missingTarget = page(List.of(api),
+        new Link("api", "missing", "", Anchor.on(Side.RIGHT), Anchor.auto()));
+    assertEquals("Unknown source node: missing",
+        assertThrows(IllegalArgumentException.class, () -> DiagramValidator.snapshot(missingSource))
+            .getMessage());
+    assertEquals("Unknown target node: missing",
+        assertThrows(IllegalArgumentException.class, () -> DiagramValidator.snapshot(missingTarget))
+            .getMessage());
   }
 
   @Test
@@ -203,7 +231,7 @@ class PortCaptureTest {
     assertMessage(error, "Page 'second'", "edge 0", "target", "api", "grpc");
   }
 
-  private static DefaultDiagram nested(MutableLeaf api, MutableLink forward) {
+  private DefaultDiagram nested(MutableLeaf api, MutableLink forward) {
     var west = new DefaultGroup("west", page(List.of(api), forward));
     var east = new DefaultGroup("east",
         page(List.of(new DefaultNode("db", "", NodeStyle.defaults())),
@@ -213,20 +241,20 @@ class PortCaptureTest {
         new Link("west", "db", "", Anchor.auto(), Anchor.on(Side.BOTTOM)));
   }
 
-  private static DefaultDiagram diagram(DiagramNode... nodes) {
+  private DefaultDiagram diagram(DiagramNode... nodes) {
     return page(List.of(nodes));
   }
 
-  private static DefaultDiagram page(List<DiagramNode> nodes, DiagramEdge... edges) {
+  private DefaultDiagram page(List<DiagramNode> nodes, DiagramEdge... edges) {
     return new DefaultDiagram("Page", nodes, List.of(edges));
   }
 
-  private static void assertInvalid(DiagramData data, String... fragments) {
+  private void assertInvalid(DiagramData data, String... fragments) {
     var error = assertThrows(IllegalArgumentException.class, () -> DiagramValidator.snapshot(data));
     assertMessage(error, fragments);
   }
 
-  private static void assertMessage(IllegalArgumentException error, String... fragments) {
+  private void assertMessage(IllegalArgumentException error, String... fragments) {
     for (String fragment : fragments)
       assertTrue(error.getMessage().contains(fragment), error::getMessage);
   }

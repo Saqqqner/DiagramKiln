@@ -81,11 +81,11 @@ class PortDocumentTest {
     assertEquals(0, styleNumber(secondEdge, "entryPerimeter"));
   }
 
-  private static Element element(XPath xpath, String query, Element tab) throws Exception {
+  private Element element(XPath xpath, String query, Element tab) throws Exception {
     return (Element) xpath.evaluate(query, tab, XPathConstants.NODE);
   }
 
-  private static double styleNumber(Element cell, String key) {
+  private double styleNumber(Element cell, String key) {
     String prefix = key + "=";
     for (String term : cell.getAttribute("style").split(";")) {
       if (term.startsWith(prefix))

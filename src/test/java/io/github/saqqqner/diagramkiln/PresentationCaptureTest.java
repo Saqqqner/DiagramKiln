@@ -141,7 +141,7 @@ class PresentationCaptureTest {
     assertTrue(error.getMessage().contains("presentation"), error::getMessage);
   }
 
-  private static DefaultDiagram diagram(String name, DiagramNode... nodes) {
+  private DefaultDiagram diagram(String name, DiagramNode... nodes) {
     return new DefaultDiagram(name, List.of(nodes), List.of());
   }
 

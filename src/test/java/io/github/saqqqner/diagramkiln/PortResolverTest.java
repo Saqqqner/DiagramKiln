@@ -171,27 +171,27 @@ class PortResolverTest {
     assertThrows(IllegalArgumentException.class, () -> PortResolver.resolve(bounds, group, anchor));
   }
 
-  private static void assertCorner(PositionedNode bounds, DiagramNode node, Anchor anchor,
-      Side side, double boxX, double y) {
+  private void assertCorner(PositionedNode bounds, DiagramNode node, Anchor anchor, Side side,
+      double boxX, double y) {
     var location = PortLocation.resolve(node, anchor);
     assertEquals(side, location.side());
     assertPoint(boxX, y, location.boxPoint(bounds));
     assertProjection(bounds, node, anchor, 150.225, y);
   }
 
-  private static void assertProjection(PositionedNode bounds, DiagramNode node, Anchor anchor,
-      double x, double y) {
+  private void assertProjection(PositionedNode bounds, DiagramNode node, Anchor anchor, double x,
+      double y) {
     var projected = PortResolver.resolve(bounds, node, anchor);
     assertPoint(x, y, projected);
     assertTrue(NodeGeometry.onBoundary(projected, bounds, node));
   }
 
-  private static void assertPoint(double x, double y, Point point) {
+  private void assertPoint(double x, double y, Point point) {
     assertEquals(x, point.x(), 1e-9);
     assertEquals(y, point.y(), 1e-9);
   }
 
-  private static DiagramNode node(NodeShape shape) {
+  private DiagramNode node(NodeShape shape) {
     return new DefaultNode("n", "N", NodeStyle.builder().shape(shape).build());
   }
 

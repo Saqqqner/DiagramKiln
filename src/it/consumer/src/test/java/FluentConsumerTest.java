@@ -110,12 +110,12 @@ class FluentConsumerTest {
     assertNotEquals(lightGlyph, darkGlyph);
   }
 
-  private static Document parse(String xml) throws Exception {
+  private Document parse(String xml) throws Exception {
     return DocumentBuilderFactory.newInstance().newDocumentBuilder()
         .parse(new InputSource(new StringReader(xml)));
   }
 
-  private static String attribute(Document xml, String query) throws Exception {
+  private String attribute(Document xml, String query) throws Exception {
     return XPathFactory.newInstance().newXPath().evaluate(query, xml);
   }
 
