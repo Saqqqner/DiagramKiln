@@ -31,6 +31,17 @@ final class ShapeFit {
     widest = max;
   }
 
+  ShapeFit(NodeStyle style, double contentWidth, double contentHeight, double pad) {
+    this.style = style;
+    widest = contentWidth + 2 * pad;
+    horizontal = new double[]
+    {widest
+    };
+    vertical = new double[]
+    {contentHeight + 2 * pad
+    };
+  }
+
   static boolean contains(NodeStyle style, Lines rows, double pad, double width, double height) {
     return new ShapeFit(style, rows, pad).contains(width, height);
   }

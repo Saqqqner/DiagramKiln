@@ -2,6 +2,7 @@ package io.github.saqqqner.diagramkiln.internal.xml;
 
 import io.github.saqqqner.diagramkiln.DiagramGroup;
 import io.github.saqqqner.diagramkiln.DiagramNode;
+import io.github.saqqqner.diagramkiln.internal.sizing.IconContent;
 import io.github.saqqqner.diagramkiln.style.EdgeStyle;
 
 import java.util.Locale;
@@ -38,6 +39,21 @@ final class StyleWriter {
         + "startArrow=" + s.startArrow().name().toLowerCase(Locale.ROOT) + ";endArrow="
         + s.endArrow().name().toLowerCase(Locale.ROOT) + ";startFill=1;endFill=1;" + common(
             s.strokeColor(), s.strokeWidth(), s.dashed(), s.fontColor(), s.fontSize(), s.bold());
+  }
+
+  static String iconLabel(IconWriter.Placement placement, double width, boolean measured) {
+    double right = Math.max(0, width - placement.textLeft() - placement.textWidth());
+    // Plain-text draw.io labels can overflow. Start fixed text after the glyph in either case.
+    return (measured ? "" : "align=left;") + "spacing=0;spacingLeft=" + placement.textLeft()
+        + ";spacingRight=" + right + ";";
+  }
+
+  static String icon(String image) {
+    // mxLabel's image honors pointerEvents=0 when its background has no fill.
+    return "shape=label;fillColor=none;strokeColor=none;pointerEvents=0;part=1;locked=1;"
+        + "editable=0;movable=0;resizable=0;rotatable=0;deletable=0;selectable=0;"
+        + "imageAlign=center;imageVerticalAlign=middle;imageWidth=" + IconContent.ICON_SIZE
+        + ";imageHeight=" + IconContent.ICON_SIZE + ";image=" + image + ";";
   }
 
   private static String common(String stroke, double width, boolean dashed, String font,

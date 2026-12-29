@@ -2,6 +2,7 @@ package io.github.saqqqner.diagramkiln;
 
 import io.github.saqqqner.diagramkiln.dto.DefaultDiagram;
 import io.github.saqqqner.diagramkiln.internal.validation.DiagramValidator;
+import io.github.saqqqner.diagramkiln.internal.validation.PageLinks;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -63,12 +64,15 @@ public final class DrawioDocument {
 
     /**
      * Captures and validates each page in registration order. Graph identifiers and connection
-     * endpoints are scoped to their page, including its nested groups. Measurement and layout are
+     * endpoints are scoped to their page, including its nested groups. Navigation links resolve by
+     * exact ID after all pages are captured. Linked page IDs must be free of tabs and line breaks
+     * because draw.io strips those characters when following links. Measurement and layout are
      * deferred to export.
      *
      * @return an immutable document, independent of later builder or input changes
      * @throws IllegalArgumentException
-     *           if no pages are registered or a page contains invalid diagram data
+     *           if no pages are registered, a page contains invalid diagram data or a page link has
+     *           a missing or unsupported destination ID
      */
     public DrawioDocument build() {
       if (pages.isEmpty()) {
@@ -84,6 +88,10 @@ public final class DrawioDocument {
         catch (IllegalArgumentException error) {
           throw new IllegalArgumentException("Page '" + id + "': " + error.getMessage(), error);
         }
+      }
+      var pageIds = pages.keySet();
+      for (var page : snapshots) {
+        PageLinks.validate(page.data(), page.id(), pageIds);
       }
       return new DrawioDocument(snapshots);
     }

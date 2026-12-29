@@ -58,13 +58,18 @@ public final class ThemeResolver {
         : inheritDefault(node.style(), Themes.DEFAULT.node(), theme.node());
     var size = node instanceof SizedDiagramNode sized ? sized.size() : null;
     var layout = node instanceof LayoutDiagramNode configured ? configured.layout() : null;
-    if (size == null)
-      return layout == null
+    DiagramNode replacement;
+    if (size == null) {
+      replacement = layout == null
           ? new DefaultNode(node.id(), node.label(), style)
           : new LayoutNode(node.id(), node.label(), style, layout);
-    return layout == null
-        ? new SizedNode(node.id(), node.label(), style, size)
-        : new SizedLayoutNode(node.id(), node.label(), style, size, layout);
+    }
+    else {
+      replacement = layout == null
+          ? new SizedNode(node.id(), node.label(), style, size)
+          : new SizedLayoutNode(node.id(), node.label(), style, size, layout);
+    }
+    return LeafFeatures.copy(node, replacement);
   }
 
   private static DefaultGroup resolveGroup(DiagramGroup group, DiagramTheme theme) {
@@ -79,10 +84,10 @@ public final class ThemeResolver {
     var style = edge instanceof EdgeWithOverrides selected
         ? selected.edgeOverrides().applyTo(theme.edge())
         : inheritDefault(edge.style(), Themes.DEFAULT.edge(), theme.edge());
-    if (edge instanceof SizedDiagramEdge sized)
-      return new SizedEdge(edge.sourceId(), edge.targetId(), edge.label(), style,
-          sized.labelSize());
-    return new DefaultEdge(edge.sourceId(), edge.targetId(), edge.label(), style);
+    DiagramEdge replacement = edge instanceof SizedDiagramEdge sized
+        ? new SizedEdge(edge.sourceId(), edge.targetId(), edge.label(), style, sized.labelSize())
+        : new DefaultEdge(edge.sourceId(), edge.targetId(), edge.label(), style);
+    return EdgeFeatures.copy(edge, replacement);
   }
 
   private static <S> S inheritDefault(S style, S defaultStyle, S themeStyle) {
