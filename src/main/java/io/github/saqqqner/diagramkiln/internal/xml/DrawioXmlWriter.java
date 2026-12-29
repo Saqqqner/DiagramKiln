@@ -1,6 +1,8 @@
 package io.github.saqqqner.diagramkiln.internal.xml;
 
 import io.github.saqqqner.diagramkiln.DiagramData;
+import io.github.saqqqner.diagramkiln.DiagramNode;
+import io.github.saqqqner.diagramkiln.NodeWithPresentation;
 import io.github.saqqqner.diagramkiln.dto.LabeledLayoutResult;
 import io.github.saqqqner.diagramkiln.dto.LayoutResult;
 import io.github.saqqqner.diagramkiln.dto.Point;
@@ -167,7 +169,7 @@ public final class DrawioXmlWriter {
         var node = nodes.get(input.id());
         String cellId = "node-" + i;
         xmlIds.put(input.id(), cellId);
-        var cell = cell(root, cellId, input.label());
+        var cell = vertexCell(root, cellId, input);
         String parentId = index.parentId(input.id());
         var parent = nodes.get(parentId);
         cell.setAttribute("parent", parentId == null ? "1" : xmlIds.get(parentId));
@@ -243,6 +245,33 @@ public final class DrawioXmlWriter {
             "Invalid label placement for edge " + label.edgeIndex() + ": " + exception.getMessage(),
             exception);
       }
+    }
+
+    private Element vertexCell(Element root, String id, DiagramNode node) {
+      if (node instanceof NodeWithPresentation decorated) {
+        var presentation = decorated.presentation();
+        String link = presentation.pageId().map(page -> "data:page/id," + page)
+            .orElseGet(() -> presentation.link().orElse(null));
+        String tooltip = presentation.tooltip().orElse(null);
+        if (link != null || tooltip != null) {
+          var object = append(root, "object");
+          object.setAttribute("id", id);
+          object.setAttribute("label", node.label());
+          if (link != null)
+            object.setAttribute("link", link);
+          if (tooltip != null)
+            object.setAttribute("tooltip", tooltipHtml(tooltip));
+          return append(object, "mxCell");
+        }
+      }
+      return cell(root, id, node.label());
+    }
+
+    private String tooltipHtml(String text) {
+      // The tooltip reader interprets HTML. DOM serialization then escapes the XML attribute.
+      return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+          .replace("\"", "&quot;").replace("'", "&#39;").replace("\r\n", "\n").replace('\r', '\n')
+          .replace("\n", "<br>");
     }
 
     private Element cell(Element root, String id, String label) {
