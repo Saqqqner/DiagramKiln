@@ -35,8 +35,7 @@ public final class NodeGeometry {
     return new Point(point.x(), cy + Math.copySign(ry * factor, y));
   }
 
-  public static Point attachPinned(PositionedNode bounds, DiagramNode node, Side side,
-      double fraction) {
+  static Point attachPinned(PositionedNode bounds, DiagramNode node, Side side, double fraction) {
     boolean lateral = side == Side.LEFT || side == Side.RIGHT;
     double normalSize = lateral ? bounds.width() : bounds.height();
     double tangentSize = lateral ? bounds.height() : bounds.width();
