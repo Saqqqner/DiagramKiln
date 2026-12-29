@@ -18,6 +18,10 @@ The latest tagged release is **1.1.0**. The unreleased section describes changes
   DTOs can supply the same presentation through `NodeWithPresentation`. See the
   [fluent guide](docs/USER-GUIDE.md#fluent-diagrams-and-interactive-nodes-120) and
   [runnable example](examples/InteractiveDiagram.java).
+- Route leaf connections through reusable named ports, physical sides or inline points using
+  fluent callbacks or application DTOs. Omit a selection for automatic placement at that end.
+  Custom layout engines can resolve explicit selections with `PortResolver`. See the
+  [port guide](docs/USER-GUIDE.md#named-ports-and-explicit-connection-points-120).
 - Enable `DrawioExporter.builder().autoSize()` to size nodes, edge labels and group headers
   from their text. Existing exports keep their previous behavior. Explicit sizes take priority.
 - Configure each target separately with `FIT_CONTENT`, `GROW_ONLY` or `WRAP`. Choose explicit

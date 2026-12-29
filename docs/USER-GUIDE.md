@@ -181,16 +181,77 @@ includes measured line breaks. With `DRAWIO` wrapping the editor reflows the inp
 the reserved label region.
 
 An explicit size, or disabling automatic node sizing, skips text measurement. The exporter
-fits the icon and label region inside the centered 20-pixel-high strip of the final shape.
-The bundled layout engine preserves explicit sizes. A custom engine can resize an unmeasured
-node. If the final shape cannot fit the icon or leaves no room beside it for a nonempty label,
-export reports the affected node and page.
+uses the centered 20-pixel-high strip of the final shape to fit the icon and determine the
+available label width. Text can overflow vertically. The bundled layout engine preserves
+explicit sizes. A custom engine can resize an unmeasured node. If the final shape cannot fit
+the icon or leaves no room beside it for a nonempty label, export reports the affected node
+and page.
 
 Compile and run [InteractiveDiagram](../examples/InteractiveDiagram.java) with the snapshot JAR
 using the [repository example commands](#run-the-repository-examples). Pass a destination such
 as `target/interactive.drawio` as the first argument. The example writes editable XML to that
 path and the matching URL to the same path with `.url` appended. Its linked tabs have distinct
 markers you can use to identify their contents in draw.io.
+
+## Named ports and explicit connection points (1.2.0)
+
+Declare named ports on a leaf, then select a name on an incident edge with `fromPort(name)`
+or `toPort(name)`. To place a single endpoint inline, use `from(side)` or `to(side)` for
+the midpoint of a physical side, or `from(x, y)` or `to(x, y)` for a normalized box point.
+Each end defaults to automatic placement. Groups use automatic placement, including when a
+leaf at the other end has an explicit selection. Nested leaves can connect across groups.
+
+```java
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+import io.github.saqqqner.diagramkiln.config.Side;
+
+var network = Diagrams.fluent("Services")
+    .node("gateway", "API Gateway", n -> n.port("requests", Side.RIGHT)
+        .port("health", Side.RIGHT))
+    .node("orders", "Orders", n -> n.port("input", Side.LEFT))
+    .node("inventory", "Inventory", n -> n.port("input", Side.LEFT))
+    .node("client", "Client")
+    .edge("gateway", "orders", e -> e.fromPort("requests").toPort("input"))
+    .edge("gateway", "inventory", e -> e.fromPort("requests").toPort("input"))
+    .edge("client", "gateway", e -> e.to(0, 0.75))
+    .build();
+var result = DrawioExporter.create().export(network);
+```
+
+Port names match exactly, including case, and must be unique on their leaf. Other leaves and
+pages can reuse a name. Several edges may select the same port and share part of their routes.
+For `k` side-only declarations on one side, their fractions are `i / (k + 1)` with `i` starting
+at 1. Slots follow declaration order from top to bottom on the left and right sides and left to
+right on the top and bottom sides. Unused side-only declarations count toward the slots.
+Exact coordinates, such as `port("metrics", 0.5, 1)`, leave the slots unchanged.
+
+Sides are physical page directions regardless of layout direction. Coordinates are fractions
+of the final bounding box after styling and sizing. The top-left corner is `(0, 0)`. Both
+coordinates must be finite in `[0, 1]`, with at least one exactly `0` or `1`. At corners, `x`
+selects the left or right side. The built-in layout routes from the specified box positions.
+The exporter projects each explicit box point inward along its side's normal to the visible
+outline. For example, the right side at the top-right box corner projects horizontally to the
+top tip of an ellipse. The draw.io file stores the resulting attachment on the editable node.
+Names are used during diagram construction and export. If you manually reconnect an edge in
+draw.io, there is no guarantee it will keep the original named attachment.
+
+Application nodes can implement `NodeWithPorts` and return an ordered `List<Port>` built with
+`Port.on(name, side)` or `Port.at(name, x, y)`. Application edges can implement `EdgeWithPorts`
+and return `Anchor.auto()`, `Anchor.on(side)`, `Anchor.at(x, y)` or `Anchor.named(name)` for
+each end. A custom `LayoutEngine` can read those interfaces from the captured diagram. For
+an explicit selection, call `PortResolver.resolve(bounds, node, anchor)` from `layout` or
+`layoutWithEdgeLabels`. Pass the final `PositionedNode` bounds and the corresponding prepared
+leaf from the layout input. The resolver returns the visible attachment in absolute page
+pixels. Return it at the matching end of the route. The exporter checks that the endpoint
+lies on the shape boundary and matches the expected point within 0.00001 pixels on each axis.
+The custom engine chooses the bends and approach direction and handles automatic ends itself.
+
+Compile and run [PortDiagram](../examples/PortDiagram.java) with the snapshot JAR using the
+[repository example commands](#run-the-repository-examples). Pass `target/ports.drawio` as the
+first argument to write the editable document and `target/ports.drawio.url`. The network tab
+has a nested gateway with a shared port, a `SERVER` icon, a tooltip and a link to diagnostics.
+The diagnostics tab reuses the gateway's local ID with a different size and port position.
 
 ## Nested groups and styles
 
@@ -746,15 +807,16 @@ defaults and replaces the previous settings for that target. The defaults use `W
 - `GROW_ONLY` adds the global leaf size and edge-label fallback as lower bounds to
   `FIT_CONTENT`. Both modes ignore `maxWidth`.
 
-Rounded rectangles, diamonds and ellipses fit the padded bounds of each measured line
-inside the modeled outline. Fitting samples candidate widths and line arrangements, so
-the result can trade width for height without guaranteeing the smallest possible area.
-A narrow cap can produce tall shapes, particularly diamonds and ellipses.
+For leaves without an icon, rounded rectangles, diamonds and ellipses fit the padded bounds
+of each measured line inside the modeled outline. Fitting samples candidate widths and line
+arrangements, so the result can trade width for height without guaranteeing the smallest
+possible area. A narrow cap can produce tall shapes, particularly diamonds and ellipses.
 
 Every mode respects the group's configured header height. The measured title sets a minimum
 group width. Children can widen the group without rewrapping the title. Empty titles keep
-the configured height, empty leaves keep their global size and empty edges get no label box.
-Whitespace counts as text. Explicit leaf and edge dimensions bypass measurement and wrapping.
+the configured height, empty leaves without icons keep their global size and empty edges get
+no label box. Whitespace counts as text. Explicit leaf and edge dimensions bypass measurement
+and wrapping.
 
 Both wrap modes preserve existing breaks and blank lines. Added explicit breaks become
 LF characters in the exported text.

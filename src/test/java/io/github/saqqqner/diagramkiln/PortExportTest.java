@@ -250,10 +250,21 @@ class PortExportTest {
       var end = points.get(source ? 0 : points.size() - 1);
       assertEquals(api.x() + (left ? 0 : api.width()), end.x(), EPSILON);
       assertEquals(api.y() + api.height() * (left ? 0.75 : 0.5), end.y(), EPSILON);
-      var neighbor = points.get(source ? 1 : points.size() - 2);
+      var neighbor = firstDistinctPoint(points, source, end);
       assertEquals(end.y(), neighbor.y(), EPSILON);
       assertTrue((neighbor.x() - end.x()) * (left ? -1 : 1) > EPSILON);
     }
+  }
+
+  private static Point firstDistinctPoint(List<Point> points, boolean source, Point terminal) {
+    int step = source ? 1 : -1;
+    for (int i = source ? 1 : points.size() - 2; i >= 0 && i < points.size(); i += step) {
+      var point = points.get(i);
+      if (Math.abs(point.x() - terminal.x()) > EPSILON
+          || Math.abs(point.y() - terminal.y()) > EPSILON)
+        return point;
+    }
+    throw new AssertionError("Route has no distinct point from " + terminal);
   }
 
   private static DiagramData simplePage(String caption, Side side) {

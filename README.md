@@ -269,6 +269,14 @@ include a built-in icon. Application DTOs can provide the same options through
 `NodeWithPresentation`. See the [fluent guide](docs/USER-GUIDE.md#fluent-diagrams-and-interactive-nodes-120)
 and [runnable example](examples/InteractiveDiagram.java).
 
+## Route connections through named ports (development 1.2.0)
+
+Declare reusable leaf ports with `n -> n.port("api", Side.RIGHT)` and select them with
+`e -> e.fromPort("api")` or `e -> e.toPort("api")` on the corresponding endpoint.
+You can also select a side or normalized point inline. Each endpoint with no selection uses
+automatic routing. See the [port guide](docs/USER-GUIDE.md#named-ports-and-explicit-connection-points-120)
+and [runnable example](examples/PortDiagram.java).
+
 ## Apply a reusable theme (development 1.2.0)
 
 Select a preset with `DrawioExporter.builder().theme(Themes.MODERN).build()` and reuse the
@@ -341,6 +349,8 @@ Open `order.drawio` in draw.io. For selective sizing and manual overrides, see t
 - [Edge labels](examples/EdgeLabelDiagram.java): opt-in reserved sizes and editable placement (1.2.0).
 - [Interactive diagram](examples/InteractiveDiagram.java): a service overview with icons, tooltips,
   external links and tab navigation (1.2.0).
+- [Named ports on a nested gateway](examples/PortDiagram.java) with shared ports and inline anchors
+  (1.2.0).
 - [User guide](docs/USER-GUIDE.md): API details, custom layouts and validation rules.
 - [Validation report](docs/VALIDATION.md): checks and browser previews.
 
