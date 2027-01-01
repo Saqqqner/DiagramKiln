@@ -2,9 +2,14 @@ package io.github.saqqqner.diagramkiln.internal.validation;
 
 import io.github.saqqqner.diagramkiln.DiagramData;
 import io.github.saqqqner.diagramkiln.DiagramGroup;
+import io.github.saqqqner.diagramkiln.DiagramNode;
+import io.github.saqqqner.diagramkiln.EdgeWithPorts;
+import io.github.saqqqner.diagramkiln.config.Anchor;
 import io.github.saqqqner.diagramkiln.dto.LayoutResult;
+import io.github.saqqqner.diagramkiln.dto.Point;
 import io.github.saqqqner.diagramkiln.dto.PositionedNode;
 import io.github.saqqqner.diagramkiln.internal.geometry.NodeGeometry;
+import io.github.saqqqner.diagramkiln.layout.PortResolver;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -64,15 +69,34 @@ public final class GeometryValidator {
         require(finite(point.x(), point.y()), "Non-finite route point for edge: " + routeIndex);
       }
       var edge = index.edges().get(routeIndex);
-      require(
-          NodeGeometry.onBoundary(route.points().get(0), nodes.get(edge.sourceId()),
-              index.node(edge.sourceId())),
+      var sourcePoint = route.points().get(0);
+      var targetPoint = route.points().get(route.points().size() - 1);
+      var sourceBounds = nodes.get(edge.sourceId());
+      var targetBounds = nodes.get(edge.targetId());
+      var sourceNode = index.node(edge.sourceId());
+      var targetNode = index.node(edge.targetId());
+      require(NodeGeometry.onBoundary(sourcePoint, sourceBounds, sourceNode),
           "Route start must be on source boundary for edge: " + routeIndex);
-      require(
-          NodeGeometry.onBoundary(route.points().get(route.points().size() - 1),
-              nodes.get(edge.targetId()), index.node(edge.targetId())),
+      require(NodeGeometry.onBoundary(targetPoint, targetBounds, targetNode),
           "Route end must be on target boundary for edge: " + routeIndex);
+      if (edge instanceof EdgeWithPorts pinned) {
+        validatePinnedEndpoint(routeIndex, "source", sourcePoint, sourceBounds, sourceNode,
+            pinned.sourceAnchor());
+        validatePinnedEndpoint(routeIndex, "target", targetPoint, targetBounds, targetNode,
+            pinned.targetAnchor());
+      }
     }
+  }
+
+  private static void validatePinnedEndpoint(int routeIndex, String end, Point point,
+      PositionedNode bounds, DiagramNode node, Anchor anchor) {
+    if (anchor.kind() == Anchor.Kind.AUTO)
+      return;
+    Point expected = PortResolver.resolve(bounds, node, anchor);
+    if (Math.abs(point.x() - expected.x()) > EPSILON
+        || Math.abs(point.y() - expected.y()) > EPSILON)
+      throw new IllegalArgumentException("Edge " + routeIndex + " " + end + " of node " + node.id()
+          + " expected pinned point " + expected + " for " + anchor + ", actual " + point);
   }
 
   private static boolean finite(double... values) {

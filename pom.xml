@@ -4,7 +4,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.saqqqner</groupId>
   <artifactId>diagram-kiln</artifactId>
-  <version>1.1.0</version>
+  <version>1.2.0</version>
   <name>DiagramKiln</name>
   <description>Java diagram DSL, ELK layout and draw.io XML export</description>
   <url>https://github.com/Saqqqner/DiagramKiln</url>
@@ -19,7 +19,7 @@
     <connection>scm:git:https://github.com/Saqqqner/DiagramKiln.git</connection>
     <developerConnection>scm:git:ssh://git@github.com/Saqqqner/DiagramKiln.git</developerConnection>
     <url>https://github.com/Saqqqner/DiagramKiln</url>
-    <tag>1.1.0</tag>
+    <tag>1.2.0</tag>
   </scm>
   <licenses>
     <license>
@@ -53,7 +53,7 @@
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
     <!-- Release rehearsal is local-only unless upload is explicitly enabled. -->
     <central.skipUpload>true</central.skipUpload>
-    <project.build.outputTimestamp>2026-10-20T00:00:00Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2027-01-02T00:00:00Z</project.build.outputTimestamp>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -66,6 +66,12 @@
     </dependencies>
   </dependencyManagement>
   <dependencies>
+    <!-- Expose the pinned runtime version to downstream consumers as a nearer dependency. -->
+    <dependency>
+      <groupId>com.google.guava</groupId>
+      <artifactId>guava</artifactId>
+      <version>${guava.version}</version>
+    </dependency>
     <!-- ELK's OSGi manifest requires Xbase, but its published POM omits it. -->
     <dependency>
       <groupId>org.eclipse.xtext</groupId>
@@ -93,7 +99,11 @@
         <directory>${project.basedir}</directory>
         <targetPath>META-INF</targetPath>
         <filtering>false</filtering>
-        <includes><include>LICENSE</include></includes>
+        <includes>
+          <include>LICENSE</include>
+          <include>THIRD-PARTY.md</include>
+          <include>licenses/**</include>
+        </includes>
       </resource>
     </resources>
     <plugins>

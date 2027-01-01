@@ -1,5 +1,55 @@
 # Validation report
 
+## Version 1.2.0 — release candidate
+
+Prepared on January 2, 2027 from the reviewed development commit
+`95662501c063c9a06d4ba9d767b97123b81de027`
+([PR #5](https://github.com/Saqqqner/DiagramKiln/pull/5)). The candidate uses the literal
+version and SCM tag `1.2.0`, unchanged Maven coordinates and Java 17 class files.
+The original [development CI run](https://github.com/Saqqqner/DiagramKiln/actions/runs/52543565479)
+passed both Java versions. The following checks were repeated locally against the candidate
+using Maven Wrapper 3.9.11 and full Temurin JDK distributions:
+
+| Check | JDK 17.0.21.1 | JDK 21.0.13.1 |
+| --- | --- | --- |
+| `clean verify` | PASS | PASS |
+| Library unit tests | 423 passed, 0 failed/errors/skipped | 423 passed, 0 failed/errors/skipped |
+| Packaged-consumer tests | 12 passed, 0 failed/errors/skipped | 12 passed, 0 failed/errors/skipped |
+| Strict Javadoc | PASS | PASS |
+| Formatter (187 Java files) | PASS | PASS |
+
+Nine Python release-workflow guard tests passed. The release POM validator accepted the
+exact 1.2.0 coordinates, SCM tag and no-upload signing profile. The main, sources and Javadoc
+JARs were produced; the JDK 17 artifact contains Java 17 bytecode, the expected automatic
+module name, the MIT license and third-party/Wrapper notices, and no embedded ELK or Guava classes.
+The production publication workflow builds its signed artifact on JDK 17.
+
+Compatibility was checked against the actual 1.1.0 JAR retrieved from Maven Central.
+japicmp 1.1.0 checked 87 types (36 unchanged, 9 modified, 42 new) in each candidate JAR,
+including public/protected API and excluding internal packages; no binary or source
+incompatibility was reported and missing classes were not ignored. Six examples from the
+1.1.0 tag were compiled against its published JAR and executed, without recompilation,
+using the 1.2.0 JAR and its runtime dependencies on JDK 17. They produced seven valid draw.io
+XML files and three exact decoded URL/XML pairs.
+
+All 13 current repository examples compiled and ran against the candidate on JDK 17,
+producing 19 valid XML files and nine matching decoded URL/XML pairs. The three complete
+README programs compiled and ran; the invalid-input example reported the expected error.
+The Markdown relative paths and anchors were checked against the checkout.
+
+The earlier PR reports desktop editor checks for page links, tooltips, editable icons and
+pinned endpoints (draw.io Desktop 32.5.5) and mixed routing cases. This release preparation
+does not repeat interactive visual inspection: it changes only release metadata, documentation
+and the manual workflow input, not Java code or diagram generation.
+
+Central returned HTTP 200 for the 1.1.0 POM and 404 for 1.2.0 during preparation. The 1.2.0
+tag was absent. The historical 1.1.0 publication reached PUBLISHED, but the live token/key
+and activation variable were not accessed or changed. A local disposable-key rehearsal could
+not start the GnuPG agent due to the execution environment's socket restriction; no production
+key was generated or used and no deployment was attempted. Before actual publication, confirm
+the release date, reviewed commit CI, private credential/activation state and the signed
+no-upload bundle for 1.2.0. No tag or remote release was created by this preparation.
+
 ## Version 1.1.0
 
 ### Release preparation
@@ -11,9 +61,10 @@ README examples compiled with `--release 17` and ran against the release JAR; pu
 of all 46 non-internal classes match the preceding development build. Independent diff review
 found no actionable findings.
 
-Publication preparation uses a profile with `skipUpload=true` and manual final publication.
-No Central upload or signing-key validation was performed. Namespace verification and signing
-remain prerequisites. Local privacy checks covered published branch/tag history, tracked and
+At this historical preparation step, publication used a profile with `skipUpload=true` and
+manual final publication. No Central upload or signing-key validation had yet been performed.
+The later [1.1.0 publication run](https://github.com/Saqqqner/DiagramKiln/actions/runs/39466873358)
+completed with Central state PUBLISHED. Local privacy checks covered published branch/tag history, tracked and
 proposed files, the release JAR contents and all six example previews. Historical Git identities
 and root copyright attribution were rewritten with the owner's authorization. Old backups,
 reflogs, private app refs and external clones/caches are outside the published-ref cleanup.
@@ -84,7 +135,7 @@ the left side of draft. Approved appears above rejected in the same layer, match
 declaration order. Node ordering does not constrain layer assignment or disconnected
 component packing, and feedback routing does not force one shared center attachment.
 The updated fixture is [order-status.drawio](../examples/order-status.drawio), with a
-[browser preview](../examples/order-status-preview.png).
+[diagram-only preview](../examples/order-status-preview.png).
 
 ### Advanced Layered settings
 
@@ -109,7 +160,7 @@ The updated status example uses DFS_NODE_ORDER, NETWORK_SIMPLEX, CENTER, thoroug
 80-pixel edge clearances, 20-pixel port spacing and FIRST on its initial status. Its packaged
 Java 17 example exports successfully and opens in draw.io: the initial status is leftmost,
 the rejected-to-draft transition enters from the left, and approved remains above rejected.
-The [browser preview](../examples/order-status-preview.png) records this check. Interactive
+The [diagram-only preview](../examples/order-status-preview.png) records this check. Interactive
 strategies are selectable but the DSL does not provide initial coordinates for position
 preservation. Existing constructor overloads are exercised by the packaged consumer.
 
@@ -156,7 +207,7 @@ The release run produced target/release-thirty.drawio; the checked-in example is
 examples/thirty-nodes.drawio.
 
 The XML model was opened in draw.io. All 30 leaves and seven containers display, including
-cross-group edges, a loop and parallel transitions. Screenshot: examples/thirty-nodes-preview.png.
+cross-group edges, a loop and parallel transitions. Diagram-only preview: examples/thirty-nodes-preview.png.
 This topology produces a tall layout, requiring a small zoom for an overview. ELK does not
 guarantee compact placement for arbitrary topologies.
 
@@ -194,10 +245,10 @@ Both were imported through Edit Diagram and visually inspected on October 19, 20
 - examples/visual-layout.drawio uses real ELK, DOWN direction, 180 by 60 leaves, spacing 50/90
   and group padding 30. It shows rounding values 12/45, local transitions, a connection between
   leaves in different groups and a separate blue container connection.
-  Screenshot: examples/visual-layout-preview.png.
+  Diagram-only preview: examples/visual-layout-preview.png.
 - examples/visual-jumps.drawio uses identical fixed geometry for NONE/ARC/GAP/SHARP comparisons.
   Curved bridges, gaps and angular bridges display, along with green rounded bends (arcSize=30)
-  and different target arrow sizes (2/12). Screenshot: examples/visual-jumps-preview.png.
+  and different target arrow sizes (2/12). Diagram-only preview: examples/visual-jumps-preview.png.
 
 The crossing fixture deliberately uses a custom LayoutEngine to guarantee intersections. The
 other fixture and automated tests cover actual ELK settings. No implementation changes were
@@ -215,7 +266,65 @@ simplified. XML: 2613 characters; fragment: 1252. The generated URL in
 examples/fragment-example-url.txt was opened directly in draw.io without manual XML import.
 Both groups, their connection, literal 100% +, %20, <OK>, emoji, line breaks and punctuation
 ! ' ( ) ~ * ? # / = and double quotes display correctly.
-Screenshot: examples/fragment-example-preview.png.
+Diagram-only preview: examples/fragment-example-preview.png.
 
 The build checks 50 Java files after package-info removal. Local release artifacts are installed
 in the local Maven repository. No remote publication was performed.
+
+
+## Diagram-only preview exports
+
+The six checked-in `examples/*-preview.png` images are diagram-only exports,
+regenerated with draw.io Desktop 32.5.5 from their matching `.drawio` fixtures.
+They replace earlier screenshots of the editor. The XML geometry, labels,
+connections and styles are unchanged; the export uses a light background,
+scale 1 and a 16-pixel border. No layout or normalization is applied. The PNGs
+contain neither the editor interface nor the draw.io logo.
+
+To reproduce a preview with the official draw.io Desktop CLI:
+
+```powershell
+& $drawio --export --format png --theme light --scale 1 --border 16 --output examples/fragment-example-preview.png examples/fragment-example.drawio
+```
+
+Set `$drawio` to the path of the draw.io Desktop executable. Repeat for
+`nested-crafting`, `order-status`, `thirty-nodes`, `visual-jumps` and `visual-layout`.
+The corresponding PNGs were visually checked after export. Historical browser
+observations above describe the original interactive checks; replacing their
+screenshots does not claim a new interactive browser session.
+
+`fragment-example-url.txt` is regenerated from `fragment-example.drawio`. Decoding
+its `#R` fragment must reproduce that UTF-8 XML, including the DiagramKiln page
+title. The URL is an export example, not an endorsement by the editor vendor.
+
+The package includes the project's MIT license and the scoped third-party
+inventory and Wrapper notices described in [THIRD-PARTY.md](../THIRD-PARTY.md).
+
+## Edge-label review (during 1.2.0 development)
+
+The original label tests covered input snapshots, invalid/nonfinite/nonpositive dimensions,
+per-edge overrides, custom-engine failures, nested ownership, all four directions, self-loops,
+parallel edges, XML and fragment round trips. Their offset assertions assumed an unrounded
+route midpoint. Actual draw.io relative geometry rounds that distance: a 101-pixel straight
+route anchors at 51 rather than 50.5, shifting the requested box by half a pixel.
+
+Labeled exports now use native absolute edge geometry and offsets from the endpoint midpoint.
+The label remains on its editable edge cell. Disabled exports retain their existing geometry.
+Regression coverage adds odd/fractional lengths, tiny bends, repeated and fully degenerate
+points, nested translation and four zoom scales. A separate compatibility test compiles an
+implementation and lambda against the pre-1.2 layout interface, removes that interface from
+the runtime path, then links both clients against the new API. Existing engines still work
+when disabled and inherit the explicit UnsupportedOperationException when enabled.
+
+The review also executed the actual getPoint, updateEdgeLabelOffset and moveLabel functions
+from [draw.io's bundled mxGraph](https://github.com/jgraph/drawio/blob/dev/src/main/webapp/mxgraph/mxClient.js)
+(reported version 32.6.9) in Node: the original half-pixel shift reproduced, 32 absolute-offset
+cases preserved their requested centers, and moving a label updated its editable offset.
+This is an engine-level check, not a new interactive editor screenshot or a guarantee for
+every editor version. Existing CI compiles Java callers and parses XML; it does not launch
+draw.io or verify visual collision freedom. Dimensions remain caller estimates, global
+overlap elimination is not guaranteed, and custom engines must implement the labeled SPI.
+
+The generated EdgeLabelDiagram example was also opened in the draw.io web editor: the group,
+four connections, self-loop, two parallel Release labels and bilingual multiline label were
+visible. This visual check does not replace the numeric regressions above.

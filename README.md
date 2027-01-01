@@ -14,20 +14,35 @@ Requires **Java 17+**.
 
 ## Install
 
-The latest release is **1.1.0** (tag `1.1.0`), using Maven groupId `io.github.saqqqner`.
-The `main` branch contains the release; `dev` develops `1.2.0-SNAPSHOT`.
-Artifacts are not yet published to a public Maven repository. An opt-in Central Portal
-profile is prepared with upload disabled by default; see [publication setup](docs/PUBLISHING.md#central-portal-prerequisites).
+See the [changelog](CHANGELOG.md) for changes in each version and upcoming features.
 
-Use a clean checkout and choose the version you want before building:
+This documentation targets **1.2.0**. Published versions are available from
+[Maven Central](https://central.sonatype.com/artifact/io.github.saqqqner/diagram-kiln).
+Version 1.1.0 was published on October 20, 2026. Until 1.2.0 is published, use 1.1.0
+from Central or build the prepared 1.2.0 source locally.
+
+For the 1.2.0 API, add this dependency to your application's `pom.xml`:
+
+```xml
+<dependency>
+  <groupId>io.github.saqqqner</groupId>
+  <artifactId>diagram-kiln</artifactId>
+  <version>1.2.0</version>
+</dependency>
+```
+
+Maven resolves the published artifact and its runtime dependencies automatically.
+For an unpublished version, build and install from the matching source checkout:
 
 | Version | Select source | Application dependency coordinates |
 | --- | --- | --- |
-| Stable release | `git switch --detach 1.1.0` | `io.github.saqqqner:diagram-kiln:1.1.0` |
-| Development | `git switch dev` | `io.github.saqqqner:diagram-kiln:1.2.0-SNAPSHOT` |
+| 1.2.0 | `git switch --detach 1.2.0` (once tagged) | `io.github.saqqqner:diagram-kiln:1.2.0` |
+| 1.1.0 | `git switch --detach 1.1.0` | `io.github.saqqqner:diagram-kiln:1.1.0` |
+| Development | `git switch dev` | Use the version in the checkout's POM |
 | Historical release | `git switch --detach 1.0.1` | `io.github.saqqqner:diagram-kiln:1.0.1` |
 
-Build and install the selected version from the project root:
+For a prepared release before tagging, use its release branch instead of a nonexistent tag.
+Build from the project root on Windows:
 
 ```powershell
 ./mvnw.cmd clean install
@@ -39,25 +54,11 @@ On Linux/macOS:
 bash ./mvnw clean install
 ```
 
-For the stable release build, add this dependency to your application's `pom.xml`:
+The version and groupId must match the source built and installed locally. Java imports
+and the automatic module name remain `io.github.saqqqner.diagramkiln`.
 
-```xml
-<dependency>
-  <groupId>io.github.saqqqner</groupId>
-  <artifactId>diagram-kiln</artifactId>
-  <version>1.1.0</version>
-</dependency>
-```
-
-For `dev`, use version `1.2.0-SNAPSHOT`. For the historical tag `1.0.1`, use groupId
-`io.github.saqqqner` and version `1.0.1` instead.
-Both groupId and version must match the source you built and installed locally. The new
-namespace does not rename Java imports or the automatic module: both remain
-`io.github.saqqqner.diagramkiln`. Confirm namespace verification in Central Portal before publishing.
-Maven brings in ELK and the other runtime dependencies automatically.
-
-The first diagram works with both 1.0.1 and 1.1.0. Later sections describe the 1.1.0 API,
-including features unavailable in 1.0.1.
+The first diagram also works with 1.0.1 and 1.1.0. Sections marked 1.2.0 require the
+corresponding API.
 
 ## Create your first diagram
 
@@ -188,8 +189,8 @@ String xml = exporter.toXml(diagram);
 ```
 
 Layout defaults are left-to-right flow, 160 × 60 pixel nodes, 40 pixel node spacing,
-80 pixel layer spacing and 20 pixel group padding. Increase node size for long labels;
-text does not resize nodes automatically.
+80 pixel layer spacing and 20 pixel group padding. By default, node sizes are fixed.
+Increase the node size for long labels.
 
 Enable `feedbackEdges(true)` to route backward transitions around nodes while preserving
 flow-side connections. With RIGHT flow, ordinary edges enter on the left and leave on the
@@ -216,7 +217,7 @@ var diagram = Diagrams.diagram("Services")
     .build();
 ```
 
-Ordinary nodes use the global layout size. Your own DTOs can implement
+Ordinary nodes use the global layout size by default. Your own DTOs can implement
 `SizedDiagramNode` and return an immutable `NodeSize`; see
 [individual sizes](docs/USER-GUIDE.md#individual-node-sizes).
 
@@ -251,6 +252,81 @@ String url = "https://app.diagrams.net/?splash=0" + result.drawioFragment();
 
 The completed result is immutable. Calling its accessors does not run layout again.
 
+## Export multiple pages (1.2.0)
+
+Use `Diagrams.document()` to assemble existing diagrams as ordered tabs in one editable file.
+Register each tab with a stable page ID and a title, then export the built document with
+`DrawioExporter.create().exportDocument(document)` to get XML and a URL fragment for all pages.
+See the [multi-page guide](docs/USER-GUIDE.md#multi-page-documents-120) and
+[runnable example](examples/MultiPageDiagram.java).
+
+## Add links, tooltips and icons (1.2.0)
+
+Use `Diagrams.fluent(...)` to configure nodes, edges and groups with callbacks. A leaf node
+can link to a web address or a tab in the same document, display a plain-text tooltip and
+include a built-in icon. Application DTOs can provide the same options through
+`NodeWithPresentation`. See the [fluent guide](docs/USER-GUIDE.md#fluent-diagrams-and-interactive-nodes-120)
+and [runnable example](examples/InteractiveDiagram.java).
+
+## Route connections through named ports (1.2.0)
+
+Declare reusable leaf ports with `n -> n.port("api", Side.RIGHT)` and select them with
+`e -> e.fromPort("api")` or `e -> e.toPort("api")` on the corresponding endpoint.
+You can also select a side or normalized point inline. Each endpoint with no selection uses
+automatic routing. See the [port guide](docs/USER-GUIDE.md#named-ports-and-explicit-connection-points-120)
+and [runnable example](examples/PortDiagram.java).
+
+## Apply a reusable theme (1.2.0)
+
+Select a preset with `DrawioExporter.builder().theme(Themes.MODERN).build()` and reuse the
+same diagram with different exporters. Elements with omitted styles inherit the theme.
+Use `buildOverrides()` with the matching DSL method, such as `nodeWithOverrides`, to set
+individual properties while inheriting the rest. The theme applies to every tab in a document.
+See the [theme guide](docs/USER-GUIDE.md#themes-and-property-overrides-120) and
+[runnable example](examples/ThemeDiagram.java).
+
+## Edge-label placement (1.2.0)
+
+Opt in with `DrawioExporter.builder().edgeLabels(new EdgeLabelSize(160, 30)).build()` to reserve
+space for nonempty edge labels during layout. Individual edges can override the fallback size.
+This setting uses your pixel estimates. See the
+[edge-label guide](docs/USER-GUIDE.md#edge-label-aware-layout-120) for custom engines and examples.
+
+## Automatic sizing (1.2.0)
+
+Use the 1.2.0 dependency from [Install](#install). If 1.2.0 is not yet available
+from Maven Central, first install the matching source locally as described there.
+
+Save and run this version of `OrderDiagram.java` with Java 17 or newer. It sizes leaf
+nodes, nonempty edge labels and group headers before layout.
+
+```java
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import io.github.saqqqner.diagramkiln.Diagrams;
+import io.github.saqqqner.diagramkiln.DrawioExporter;
+
+public class OrderDiagram {
+  public static void main(String[] args) throws Exception {
+    var diagram = Diagrams.diagram("Order statuses")
+        .node("new", "New")
+        .node("paid", "Paid")
+        .node("shipped", "Shipped")
+        .edge("new", "paid", "Payment received")
+        .edge("paid", "shipped", "Dispatch")
+        .build();
+
+    String xml = DrawioExporter.builder().autoSize().build().toXml(diagram);
+    Files.writeString(Path.of("order.drawio"), xml, StandardCharsets.UTF_8);
+  }
+}
+```
+
+Open `order.drawio` in draw.io. For selective sizing and manual overrides, see the
+[sizing guide](docs/USER-GUIDE.md#automatic-sizing-120) and
+[runnable example](examples/AutoSizeDiagram.java).
+
 ## Examples and documentation
 
 - [Order statuses](examples/OrderStatusDiagram.java): a flat diagram.
@@ -259,11 +335,19 @@ The completed result is immutable. Calling its accessors does not run layout aga
 - [Visual styles](examples/VisualStylesDiagram.java): shapes, arrows and line crossings.
 - [XML and URL export](examples/DrawioFragmentExample.java): both output formats.
 - [Mixed node sizes](examples/MixedSizeDiagram.java): explicit sizes, nested groups and paired export.
+- [Multi-page documents](examples/MultiPageDiagram.java): ordered editable tabs.
+- [Themes](examples/ThemeDiagram.java): presets and per-property overrides.
+- [Automatic sizing](examples/AutoSizeDiagram.java): text-aware sizing and wrapping.
+- [Custom layout](examples/CustomLayoutDiagram.java): fixed geometry, a group and a cross-group connection.
+- [Edge labels](examples/EdgeLabelDiagram.java): opt-in reserved sizes and editable placement (1.2.0).
+- [Interactive diagram](examples/InteractiveDiagram.java): a service overview with icons, tooltips,
+  external links and tab navigation (1.2.0).
+- [Named ports on a nested gateway](examples/PortDiagram.java) with shared ports and inline anchors
+  (1.2.0).
 - [User guide](docs/USER-GUIDE.md): API details, custom layouts and validation rules.
 - [Validation report](docs/VALIDATION.md): checks and browser previews.
 
-Each export creates one page. Labels are plain text. Node sizes are fixed; automatic
-text sizing and separate edge-label overlap optimization are not provided.
+Labels are plain text. Layout can still leave overlaps.
 
 ## Development
 
@@ -277,4 +361,8 @@ Generated API documentation is available at `target/reports/apidocs/index.html` 
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE) for DiagramKiln's own code. Runtime dependencies retain their own
+licenses; see [third-party components and build-tool notices](THIRD-PARTY.md).
+
+DiagramKiln is independent and is not affiliated with or endorsed by draw.io,
+diagrams.net, or JGraph. Those names describe the intended export interoperability.
