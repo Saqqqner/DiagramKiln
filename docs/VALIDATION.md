@@ -1,5 +1,55 @@
 # Validation report
 
+## Version 1.2.0 — release candidate
+
+Prepared on January 2, 2027 from the reviewed development commit
+`95662501c063c9a06d4ba9d767b97123b81de027`
+([PR #5](https://github.com/Saqqqner/DiagramKiln/pull/5)). The candidate uses the literal
+version and SCM tag `1.2.0`, unchanged Maven coordinates and Java 17 class files.
+The original [development CI run](https://github.com/Saqqqner/DiagramKiln/actions/runs/52543565479)
+passed both Java versions. The following checks were repeated locally against the candidate
+using Maven Wrapper 3.9.11 and full Temurin JDK distributions:
+
+| Check | JDK 17.0.21.1 | JDK 21.0.13.1 |
+| --- | --- | --- |
+| `clean verify` | PASS | PASS |
+| Library unit tests | 423 passed, 0 failed/errors/skipped | 423 passed, 0 failed/errors/skipped |
+| Packaged-consumer tests | 12 passed, 0 failed/errors/skipped | 12 passed, 0 failed/errors/skipped |
+| Strict Javadoc | PASS | PASS |
+| Formatter (187 Java files) | PASS | PASS |
+
+Nine Python release-workflow guard tests passed. The release POM validator accepted the
+exact 1.2.0 coordinates, SCM tag and no-upload signing profile. The main, sources and Javadoc
+JARs were produced; the JDK 17 artifact contains Java 17 bytecode, the expected automatic
+module name, the MIT license and third-party/Wrapper notices, and no embedded ELK or Guava classes.
+The production publication workflow builds its signed artifact on JDK 17.
+
+Compatibility was checked against the actual 1.1.0 JAR retrieved from Maven Central.
+japicmp 1.1.0 checked 87 types (36 unchanged, 9 modified, 42 new) in each candidate JAR,
+including public/protected API and excluding internal packages; no binary or source
+incompatibility was reported and missing classes were not ignored. Six examples from the
+1.1.0 tag were compiled against its published JAR and executed, without recompilation,
+using the 1.2.0 JAR and its runtime dependencies on JDK 17. They produced seven valid draw.io
+XML files and three exact decoded URL/XML pairs.
+
+All 13 current repository examples compiled and ran against the candidate on JDK 17,
+producing 19 valid XML files and nine matching decoded URL/XML pairs. The three complete
+README programs compiled and ran; the invalid-input example reported the expected error.
+The Markdown relative paths and anchors were checked against the checkout.
+
+The earlier PR reports desktop editor checks for page links, tooltips, editable icons and
+pinned endpoints (draw.io Desktop 32.5.5) and mixed routing cases. This release preparation
+does not repeat interactive visual inspection: it changes only release metadata, documentation
+and the manual workflow input, not Java code or diagram generation.
+
+Central returned HTTP 200 for the 1.1.0 POM and 404 for 1.2.0 during preparation. The 1.2.0
+tag was absent. The historical 1.1.0 publication reached PUBLISHED, but the live token/key
+and activation variable were not accessed or changed. A local disposable-key rehearsal could
+not start the GnuPG agent due to the execution environment's socket restriction; no production
+key was generated or used and no deployment was attempted. Before actual publication, confirm
+the release date, reviewed commit CI, private credential/activation state and the signed
+no-upload bundle for 1.2.0. No tag or remote release was created by this preparation.
+
 ## Version 1.1.0
 
 ### Release preparation
@@ -11,9 +61,10 @@ README examples compiled with `--release 17` and ran against the release JAR; pu
 of all 46 non-internal classes match the preceding development build. Independent diff review
 found no actionable findings.
 
-Publication preparation uses a profile with `skipUpload=true` and manual final publication.
-No Central upload or signing-key validation was performed. Namespace verification and signing
-remain prerequisites. Local privacy checks covered published branch/tag history, tracked and
+At this historical preparation step, publication used a profile with `skipUpload=true` and
+manual final publication. No Central upload or signing-key validation had yet been performed.
+The later [1.1.0 publication run](https://github.com/Saqqqner/DiagramKiln/actions/runs/39466873358)
+completed with Central state PUBLISHED. Local privacy checks covered published branch/tag history, tracked and
 proposed files, the release JAR contents and all six example previews. Historical Git identities
 and root copyright attribution were rewritten with the owner's authorization. Old backups,
 reflogs, private app refs and external clones/caches are outside the published-ref cleanup.
@@ -249,7 +300,7 @@ title. The URL is an export example, not an endorsement by the editor vendor.
 The package includes the project's MIT license and the scoped third-party
 inventory and Wrapper notices described in [THIRD-PARTY.md](../THIRD-PARTY.md).
 
-## Edge-label review (1.2.0 development)
+## Edge-label review (during 1.2.0 development)
 
 The original label tests covered input snapshots, invalid/nonfinite/nonpositive dimensions,
 per-edge overrides, custom-engine failures, nested ownership, all four directions, self-loops,
