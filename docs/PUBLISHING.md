@@ -1,8 +1,10 @@
 # Release and Central publication
 
 DiagramKiln uses `io.github.saqqqner:diagram-kiln`, Java package and automatic module
-name `io.github.saqqqner.diagramkiln`. Java 17+ is required. The release line is 1.1.0;
-development is 1.2.0-SNAPSHOT. Tags are numeric versions without a prefix.
+name `io.github.saqqqner.diagramkiln`. Java 17+ is required. This guide targets 1.2.0.
+Version 1.1.0 was published successfully on October 20, 2026; the artifact is on
+[Maven Central](https://central.sonatype.com/artifact/io.github.saqqqner/diagram-kiln/1.1.0).
+Tags are numeric versions without a prefix.
 The technical `DrawioExporter` API and `.drawio` format remain unchanged in purpose.
 
 ## Maintain the changelog
@@ -13,8 +15,9 @@ Added, Changed, Fixed or Compatibility and include migration steps for breaking 
 
 Before tagging, check the entries against the changes since the previous tag. Replace the
 unreleased heading with `## X.Y.Z — YYYY-MM-DD` using the POM version and release date.
-Update the latest tagged version in the introduction and README. Use that version's section
-as the GitHub Release description. When development resumes, start a new unreleased section
+Confirm that the planned date is still accurate when creating the tag. Update the version
+in the introduction and README without claiming publication before it occurs. Use that version's
+section as the GitHub Release description. When development resumes, start a new unreleased section
 above the published entries with the next snapshot version.
 
 ## Build and artifacts
@@ -31,19 +34,25 @@ SCM tag. Maven GPG Plugin 3.2.8 uses the BC signer; Central Publishing Plugin 0.
 the bundle. Keep dependencies/plugin versions in the POM properties. Never move a release
 tag or overwrite a Maven Central version during normal release work.
 
-## Prerequisites and the first-publication hold
+## Publication prerequisites and activation
 
-The publisher reported namespace `io.github.saqqqner` as Verified. Account permissions,
-Portal token authentication and live signing still require a private end-to-end check.
-No credentials, key generation or actual Central upload are part of CI configuration.
+The namespace and publishing chain were exercised successfully for 1.1.0
+([signed bundle](https://github.com/Saqqqner/DiagramKiln/actions/runs/39465394019),
+[published deployment](https://github.com/Saqqqner/DiagramKiln/actions/runs/39466873358)).
+That historical success does not prove that the current token or key is still valid. Before
+publishing a new version, verify access to the namespace, the signing key and token, confirm
+the version is absent from Central, and check the Portal for pending deployments. Reuse valid
+credentials; rotate only when necessary.
 
 Publication is paused unless repository Actions variable `CENTRAL_PUBLISH_ENABLED` is exactly
-`true`. Leave it unset until the final project name, release metadata, signing key and token
-are approved and ready. This one-time activation enables automatic future stable releases;
-it is not a per-release manual approval. Repository variables are separate from secrets.
+`true`. With it enabled, a published stable GitHub Release starts automatic Central publication.
+It is not a per-release approval. For a staged release, explicitly confirm that the variable
+is unset or false **before** creating the GitHub Release; enable it only after the bundle
+review and owner approval. Do not change the setting or release anything during preparation.
+Repository variables are separate from secrets. Never expose secret values in logs or chat.
 
-Open **Saqqqner/DiagramKiln > Settings > Secrets and variables > Actions > Secrets >
-New repository secret** and add these yourself. Do not send values in chat or commit them.
+If credentials need to be provisioned or rotated, use **Saqqqner/DiagramKiln > Settings > Secrets
+and variables > Actions > Secrets**. Keep the existing secret names and never commit their values.
 
 | Secret | Value |
 | --- | --- |
@@ -55,10 +64,38 @@ New repository secret** and add these yourself. Do not send values in chat or co
 
 Use a signing-capable, non-expired, non-revoked OpenPGP key. The public key must be discoverable
 through a Central-supported keyserver such as `keyserver.ubuntu.com` or `keys.openpgp.org`.
-The proposed GnuPG plan is a separate RSA4096 primary signing key with public GitHub/noreply
-identity, one-year expiry, a protected home outside repositories and an agreed encrypted
-offline backup. Obtain approval before creating/exporting it. Enter the passphrase directly
-in pinentry; never pass it on the command line or in a plaintext passphrase file.
+If a replacement key is needed, obtain approval first, choose a signing-capable key with a
+protected home outside repositories, expiry and an agreed encrypted offline backup. Enter its
+passphrase directly in pinentry; never pass it on the command line or in a plaintext passphrase
+file. Do not create a replacement merely because the project is releasing a new version.
+
+## Prepare a release candidate
+
+1. Fetch the latest branches and tags. Start a release branch from the reviewed `dev` commit.
+2. Set the literal POM `version` and `scm/tag` to the intended version (for example `1.2.0`).
+   Keep `central.skipUpload=true` and `autoPublish=false`. Set a fixed build output timestamp.
+3. Review the changelog, README, example JAR filenames, third-party inventory and validation
+   report. Confirm the release date before tagging.
+4. Run `bash ./mvnw -B -ntp clean verify` on JDK 17 and JDK 21, plus the workflow guards:
+   `python3 -B -m unittest discover -s .github/tests -p "test_*.py"`.
+   Check the main, sources and Javadoc JARs, license notices and compatibility with the last release.
+5. Stop here until the owner authorizes release. Do not push, merge, create tags or publish as
+   part of local preparation.
+
+After approval, use the protected-branch PR process to merge the verified release candidate
+into `main`. Confirm the exact release commit, verify the CI result, confirm that the intended
+tag and Central version are unused, then create the numeric tag on that commit. The workflow
+requires the tagged commit to be an ancestor of `origin/main`; do not tag the snapshot branch.
+The repository's default branch is `dev` at the time of this preparation. Ensure it contains
+the reviewed workflow and helper revisions before creating the GitHub Release. If the release
+branch is merged directly into `main`, synchronize those changes into `dev` through its protected
+branch process first.
+
+For a staged release, create a stable GitHub Release only with publication disabled, then
+run the `bundle` mode and review the result. If automatic publication is already enabled,
+creating the stable GitHub Release may trigger upload immediately. Do not start a parallel
+manual upload. After a successful release, synchronize `main` back into `dev` and set the
+next agreed SNAPSHOT version with SCM tag `HEAD`.
 
 ## Automatic GitHub Release to Central chain
 
@@ -78,7 +115,7 @@ required. GnuPG cryptographically verifies the signatures and rejects expired/re
 in a temporary keyring imported from the provided secret; that keyring is removed afterwards.
 BC performs the signing, so setup-java's separate GnuPG import is not used.
 
-The historical release POM deliberately retains `autoPublish=false`. CI does not mutate it.
+The release POM deliberately retains `autoPublish=false`. CI does not mutate it.
 Instead, the exact verified bundle is uploaded through the official Central Publisher API
 with `publishingType=AUTOMATIC`, equivalent to the requested autoPublish=true policy. Central
 validates it and automatically publishes only if validation passes. The job waits for PUBLISHED;
@@ -94,13 +131,14 @@ GitHub release assets and Git tags are not changed by this workflow.
 
 ## Manual preparation and safe retry
 
-Workflow files must first be committed to the default branch. Adding them does not replay the
-already-published 1.1.0 release event. Open **Actions > Publish stable release to Central >
-Run workflow**, select the default branch and tag `1.1.0`, then choose `bundle`. This is allowed
-while publication is disabled, requires signing secrets and performs no upload.
+Workflow files must be present on the default branch. Open **Actions > Publish stable release
+to Central > Run workflow**, select the default branch and explicitly enter the new stable
+GitHub Release tag (for example `1.2.0`), then choose `bundle`. This is allowed while publication
+is disabled, requires signing secrets and performs no upload. An already published Central
+version is a no-op, so choose the intended unpublished version.
 
-After activation and signed-bundle review, choose `publish` for the first existing-release
-upload. Confirm the checkbox only after inspecting Central Portal for a pending deployment.
+After activation and signed-bundle review, choose `publish` for a new upload of the existing
+GitHub Release. Confirm the checkbox only after inspecting Central Portal for a pending deployment.
 Versions are immutable; the public Central POM check and per-tag concurrency prevent ordinary
 duplicates, but public-index propagation is not an idempotency guarantee for pending uploads.
 Never blindly rerun an uncertain upload.

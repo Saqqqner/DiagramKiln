@@ -100,7 +100,7 @@ result. Exceptions thrown by a custom layout engine propagate to the caller.
 
 The runnable [MultiPageDiagram](../examples/MultiPageDiagram.java) adds nested groups and a
 cross-group connection. Follow the [repository example commands](#run-the-repository-examples)
-with the snapshot JAR and `MultiPageDiagram` as the class name. It writes
+with the 1.2.0 JAR and `MultiPageDiagram` as the class name. It writes
 `target/multi-page.drawio` and `target/multi-page.drawio.url` by default. Pass a file path as the
 first argument to write the XML there and the URL alongside it with an added `.url` suffix.
 
@@ -187,7 +187,7 @@ explicit sizes. A custom engine can resize an unmeasured node. If the final shap
 the icon or leaves no room beside it for a nonempty label, export reports the affected node
 and page.
 
-Compile and run [InteractiveDiagram](../examples/InteractiveDiagram.java) with the snapshot JAR
+Compile and run [InteractiveDiagram](../examples/InteractiveDiagram.java) with the 1.2.0 JAR
 using the [repository example commands](#run-the-repository-examples). Pass a destination such
 as `target/interactive.drawio` as the first argument. The example writes editable XML to that
 path and the matching URL to the same path with `.url` appended. Its linked tabs have distinct
@@ -247,7 +247,7 @@ pixels. Return it at the matching end of the route. The exporter checks that the
 lies on the shape boundary and matches the expected point within 0.00001 pixels on each axis.
 The custom engine chooses the bends and approach direction and handles automatic ends itself.
 
-Compile and run [PortDiagram](../examples/PortDiagram.java) with the snapshot JAR using the
+Compile and run [PortDiagram](../examples/PortDiagram.java) with the 1.2.0 JAR using the
 [repository example commands](#run-the-repository-examples). Pass `target/ports.drawio` as the
 first argument to write the editable document and `target/ports.drawio.url`. The network tab
 has a nested gateway with a shared port, a `SERVER` icon, a tooltip and a link to diagnostics.
@@ -425,7 +425,7 @@ var document = Diagrams.document()
 var result = DrawioExporter.builder().autoSize().theme(custom).build().exportDocument(document);
 ```
 
-Follow the [repository example commands](#run-the-repository-examples) with the snapshot JAR
+Follow the [repository example commands](#run-the-repository-examples) with the 1.2.0 JAR
 and [ThemeDiagram.java](../examples/ThemeDiagram.java). Run `ThemeDiagram` with a directory
 as its first argument. It writes one editable two-tab `.drawio` file for each preset, using
 the preset names as filenames. The default destination is `target/themes`.
@@ -629,12 +629,12 @@ its first leaf at `(140, 160)`, and the exported leaf geometry is therefore `(40
 The root connection has route index `0`, although the group is declared first. The connection
 declared inside that group has index `1`. Both routes include their boundary endpoints.
 
-After building the development JAR and copying runtime dependencies as described below, run
+After building the 1.2.0 JAR and copying runtime dependencies as described below, run
 from the repository root on Windows:
 
 ```powershell
-javac --release 17 -encoding UTF-8 -cp "target/diagram-kiln-1.2.0-SNAPSHOT.jar;target/dependency/*" -d target/examples examples/CustomLayoutDiagram.java
-java -cp "target/examples;target/diagram-kiln-1.2.0-SNAPSHOT.jar;target/dependency/*" CustomLayoutDiagram target/custom-layout.drawio
+javac --release 17 -encoding UTF-8 -cp "target/diagram-kiln-1.2.0.jar;target/dependency/*" -d target/examples examples/CustomLayoutDiagram.java
+java -cp "target/examples;target/diagram-kiln-1.2.0.jar;target/dependency/*" CustomLayoutDiagram target/custom-layout.drawio
 ```
 
 On Linux/macOS, replace the classpath separator `;` with `:`. For a different built version,
@@ -699,12 +699,12 @@ engine that does not override the new operation throws `UnsupportedOperationExce
 of silently ignoring the request.
 
 [EdgeLabelDiagram.java](../examples/EdgeLabelDiagram.java) is a complete synthetic example with
-nested, self-loop and parallel connections. After building the development JAR and copying
+nested, self-loop and parallel connections. After building the 1.2.0 JAR and copying
 runtime dependencies, run on Windows:
 
 ```powershell
-javac --release 17 -encoding UTF-8 -cp "target/diagram-kiln-1.2.0-SNAPSHOT.jar;target/dependency/*" -d target/examples examples/EdgeLabelDiagram.java
-java -cp "target/examples;target/diagram-kiln-1.2.0-SNAPSHOT.jar;target/dependency/*" EdgeLabelDiagram target/edge-labels.drawio
+javac --release 17 -encoding UTF-8 -cp "target/diagram-kiln-1.2.0.jar;target/dependency/*" -d target/examples examples/EdgeLabelDiagram.java
+java -cp "target/examples;target/diagram-kiln-1.2.0.jar;target/dependency/*" EdgeLabelDiagram target/edge-labels.drawio
 ```
 
 Use `:` instead of `;` on Linux/macOS. The example writes matching UTF-8 XML and a `.url` file.
@@ -714,8 +714,8 @@ Use `:` instead of `;` on Linux/macOS. The example writes matching UTF-8 XML and
 In a checkout that includes the sizing API, enable measurement before layout with
 `DrawioExporter.builder().autoSize().build()`. This fits leaf nodes, nonempty edge labels and
 group titles while keeping text editable on the original cells. Existing exports skip measurement.
-The [README quick start](../README.md#automatic-sizing-development-120) shows how to install the
-snapshot and export a complete diagram.
+The [README quick start](../README.md#automatic-sizing-120) shows how to use 1.2.0
+and export a complete diagram.
 
 ### Select targets
 
@@ -854,7 +854,7 @@ containing the matching editor URL. The last command produces a second pair for 
 ```powershell
 ./mvnw.cmd package
 ./mvnw.cmd dependency:copy-dependencies "-DincludeScope=runtime"
-$cp = "target/diagram-kiln-1.2.0-SNAPSHOT.jar;target/dependency/*"
+$cp = "target/diagram-kiln-1.2.0.jar;target/dependency/*"
 javac --release 17 -encoding UTF-8 -cp $cp -d target/examples examples/AutoSizeDiagram.java
 java -cp "target/examples;$cp" AutoSizeDiagram target/auto-size.drawio
 java -cp "target/examples;$cp" AutoSizeDiagram target/reflow.drawio DRAWIO
@@ -865,7 +865,7 @@ On Linux/macOS:
 ```sh
 bash ./mvnw package
 bash ./mvnw dependency:copy-dependencies -DincludeScope=runtime
-cp_path="target/diagram-kiln-1.2.0-SNAPSHOT.jar:target/dependency/*"
+cp_path="target/diagram-kiln-1.2.0.jar:target/dependency/*"
 javac --release 17 -encoding UTF-8 -cp "$cp_path" -d target/examples examples/AutoSizeDiagram.java
 java -cp "target/examples:$cp_path" AutoSizeDiagram target/auto-size.drawio
 java -cp "target/examples:$cp_path" AutoSizeDiagram target/reflow.drawio DRAWIO
@@ -901,13 +901,13 @@ engines own their thread-safety contract.
 
 ## Run the repository examples
 
-Run these commands from the 1.1.0 release checkout (Windows); on dev, use the
-matching snapshot JAR filename:
+Run these commands from the 1.2.0 source checkout (Windows); if using another version,
+substitute the actual JAR filename:
 
 ```powershell
 ./mvnw.cmd package dependency:copy-dependencies "-DincludeScope=runtime"
-javac --release 17 -encoding UTF-8 -cp "target/diagram-kiln-1.1.0.jar;target/dependency/*" -d target/examples examples/NestedCraftingDiagram.java
-java -cp "target/examples;target/diagram-kiln-1.1.0.jar;target/dependency/*" NestedCraftingDiagram
+javac --release 17 -encoding UTF-8 -cp "target/diagram-kiln-1.2.0.jar;target/dependency/*" -d target/examples examples/NestedCraftingDiagram.java
+java -cp "target/examples;target/diagram-kiln-1.2.0.jar;target/dependency/*" NestedCraftingDiagram
 ```
 
 On Linux/macOS, use `bash ./mvnw` and replace the classpath separator `;` with `:`.

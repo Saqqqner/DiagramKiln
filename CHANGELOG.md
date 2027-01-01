@@ -1,8 +1,9 @@
 # Changelog
 
-The latest tagged release is **1.1.0**. The unreleased section describes changes in development.
+Version headings describe the corresponding source versions. Check Git tags and Maven Central
+for release availability. The date of a prepared release is confirmed before tagging.
 
-## Unreleased — 1.2.0-SNAPSHOT
+## 1.2.0 — 2027-01-02
 
 ### Added
 
@@ -21,7 +22,8 @@ The latest tagged release is **1.1.0**. The unreleased section describes changes
 - Route leaf connections through reusable named ports, physical sides or inline points using
   fluent callbacks or application DTOs. Omit a selection for automatic placement at that end.
   Custom layout engines can resolve explicit selections with `PortResolver`. See the
-  [port guide](docs/USER-GUIDE.md#named-ports-and-explicit-connection-points-120).
+  [port guide](docs/USER-GUIDE.md#named-ports-and-explicit-connection-points-120) and
+  [runnable example](examples/PortDiagram.java).
 - Enable `DrawioExporter.builder().autoSize()` to size nodes, edge labels and group headers
   from their text. Existing exports keep their previous behavior. Explicit sizes take priority.
 - Configure each target separately with `FIT_CONTENT`, `GROW_ONLY` or `WRAP`. Choose explicit
@@ -43,6 +45,10 @@ The latest tagged release is **1.1.0**. The unreleased section describes changes
 
 ### Compatibility
 
+- Java 17+, the Maven coordinates (apart from the version), Java packages and the automatic
+  module name remain unchanged from 1.1.0. The original DSL and exporter methods remain available.
+- Explicit ports apply to leaf nodes. Unspecified endpoints retain automatic placement. Page-link
+  targets cannot contain tabs or line breaks; ordinary page IDs retain their existing rules.
 - Existing compiled layout engines and lambdas continue to work with label placement disabled.
   Enabling it requires an engine that supports label placement. The exporter validates label
   geometry and reports unsupported engines explicitly.

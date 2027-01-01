@@ -5,8 +5,7 @@ replace the licenses of the third-party components below.
 
 ## Runtime dependencies
 
-This inventory applies to DiagramKiln 1.1.0 and the current 1.2.0-SNAPSHOT
-development dependencies. The published DiagramKiln JAR is a thin JAR: it contains
+This inventory applies to the runtime dependencies of DiagramKiln 1.2.0 and 1.1.0. The published DiagramKiln JAR is a thin JAR: it contains
 DiagramKiln classes, not shaded or embedded copies of these libraries. Maven
 resolves the libraries as separate artifacts. The versions below were checked
 against the resolved runtime classpath, artifact POMs (including their parents),
